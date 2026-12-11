@@ -1,0 +1,72 @@
+{
+  "data": "data\\snap",
+  "out": "results\\degree_snap",
+  "trials": 10,
+  "k": 50,
+  "eps": 0.1,
+  "sweep_dataset": "facebook_combined",
+  "sweep_kmax": 300,
+  "sweep_eps_k": 200,
+  "sweep_eps": [
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.05,
+    0.06,
+    0.07,
+    0.08,
+    0.09,
+    0.1,
+    0.11,
+    0.12,
+    0.13,
+    0.14,
+    0.15,
+    0.16,
+    0.17,
+    0.18,
+    0.19,
+    0.2
+  ],
+  "seed": 20261024,
+  "graphs": {
+    "ca-AstroPh": {
+      "vertices": 18771,
+      "edges": 198050
+    },
+    "ca-CondMat": {
+      "vertices": 23133,
+      "edges": 93439
+    },
+    "ca-GrQc": {
+      "vertices": 5241,
+      "edges": 14484
+    },
+    "ca-HepTh": {
+      "vertices": 9875,
+      "edges": 25973
+    },
+    "email-Enron": {
+      "vertices": 36692,
+      "edges": 183831
+    },
+    "facebook_combined": {
+      "vertices": 4039,
+      "edges": 88234
+    },
+    "p2p-Gnutella04": {
+      "vertices": 10876,
+      "edges": 39994
+    },
+    "soc-Epinions1": {
+      "vertices": 75879,
+      "edges": 405740
+    },
+    "wiki-Vote": {
+      "vertices": 7115,
+      "edges": 100762
+    }
+  },
+  "noise": "Y_v = d_v + Laplace(1 / eps_user), independent per vertex and trial"
+}

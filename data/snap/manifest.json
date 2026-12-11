@@ -1,0 +1,57 @@
+[
+  {
+    "dataset": "ca-AstroPh",
+    "url": "https://media.githubusercontent.com/media/FaculdadeDescomplica/network-science/49d2a3b48dd709f1d5c5c5619499c2d69737d7b0/ca-AstroPh.txt.gz",
+    "bytes": 1453950,
+    "sha256": "51bf1e2cace269b884481a8502474efa67c0fd01d998ff7f5a154d7d3e527f27"
+  },
+  {
+    "dataset": "ca-CondMat",
+    "url": "https://raw.githubusercontent.com/vickywang8/CS6850_Reaction/d1d614d368b22883bef8804557a4663d39713df1/ca-CondMat.txt",
+    "bytes": 726560,
+    "sha256": "a634e1a7ef57c4d2676b4e9355450443383cbe76780b0a90a09d7e4e57d135e2"
+  },
+  {
+    "dataset": "ca-GrQc",
+    "url": "https://raw.githubusercontent.com/kpelechrinis/powerhop/c3f7f94fbde340bf26e5a3d76d48f0d076be5feb/Data/CA-GrQc.txt",
+    "bytes": 108672,
+    "sha256": "c45da2f314e57bac992b74e7c2fa848237c6e5d9c45599a141004472df34704d"
+  },
+  {
+    "dataset": "ca-HepTh",
+    "url": "https://raw.githubusercontent.com/kpelechrinis/powerhop/c3f7f94fbde340bf26e5a3d76d48f0d076be5feb/Data/ca-HepTh.txt",
+    "bytes": 209806,
+    "sha256": "504b06fddbfac44182e535ec527735777b76b88fc331bd4b6976d8ef9edfbb44"
+  },
+  {
+    "dataset": "email-Enron",
+    "url": "https://raw.githubusercontent.com/jdwilson4/Network-Analysis-I/0e4a99198d10ffd316cdbe979bef669e9b56038d/Data/email-Enron.txt",
+    "bytes": 1054832,
+    "sha256": "2e6fbc91dac89317134b1d815e2c70db5aaf859586b6ee117daf30bedd8208f0"
+  },
+  {
+    "dataset": "facebook_combined",
+    "url": "https://snap.stanford.edu/data/facebook_combined.txt.gz",
+    "bytes": 218576,
+    "sha256": "125e84db872eeba443d270c70315c256b0af43a502fcfe51f50621166ad035d7",
+    "acquisition": "Copied from the pre-existing local Link_Privacy_Revised_Source/data file"
+  },
+  {
+    "dataset": "p2p-Gnutella04",
+    "url": "https://raw.githubusercontent.com/easy-graph/easygraph_benchmark_20230501/26974ca297449aa6994de3f4107ec01d821a1d4f/datasets/directed_datasets/p2p-Gnutella04.txt",
+    "bytes": 126775,
+    "sha256": "12483d244e1c09ebd549ef7ae22bcc2cc4afbaa990475755ea86a78f69295531"
+  },
+  {
+    "dataset": "soc-Epinions1",
+    "url": "https://raw.githubusercontent.com/easy-graph/easygraph_benchmark_20230501/26974ca297449aa6994de3f4107ec01d821a1d4f/datasets/directed_datasets/soc-Epinions1.txt",
+    "bytes": 1595140,
+    "sha256": "59b7c449be1e55927484b8acb6e7338a232b47e7bbb1f7f22d7484ff67bcf919"
+  },
+  {
+    "dataset": "wiki-Vote",
+    "url": "https://raw.githubusercontent.com/easy-graph/easygraph_benchmark_20230501/26974ca297449aa6994de3f4107ec01d821a1d4f/datasets/directed_datasets/wiki-Vote.txt",
+    "bytes": 285412,
+    "sha256": "1e7d6c5f8ee96641c97c85e5445f677cecab8537d5694d34bed7a5c5ec7cbd3c"
+  }
+]

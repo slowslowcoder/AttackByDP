@@ -1,0 +1,65 @@
+{
+  "ca-AstroPh": {
+    "auc": 0.8098866691778553,
+    "zero_mutual": 0.29040295578655245,
+    "degree_mean": 5.386666666666667,
+    "degree_sd": 4.867287631616698,
+    "degree_max": 37
+  },
+  "ca-CondMat": {
+    "auc": 0.6728247247733375,
+    "zero_mutual": 0.5958730467919461,
+    "degree_mean": 2.96,
+    "degree_sd": 3.569400821177445,
+    "degree_max": 44
+  },
+  "ca-GrQc": {
+    "auc": 0.7259638059997131,
+    "zero_mutual": 0.5160063350672928,
+    "degree_mean": 3.506666666666667,
+    "degree_sd": 3.7512901484393044,
+    "degree_max": 21
+  },
+  "ca-HepTh": {
+    "auc": 0.6317661049755278,
+    "zero_mutual": 0.6901731915266878,
+    "degree_mean": 2.5155555555555558,
+    "degree_sd": 2.22330640219127,
+    "degree_max": 16
+  },
+  "email-Enron": {
+    "auc": 0.6419074618477099,
+    "zero_mutual": 0.5460559833142753,
+    "degree_mean": 3.111111111111111,
+    "degree_sd": 5.20522055129793,
+    "degree_max": 44
+  },
+  "facebook_combined": {
+    "auc": 0.7917780663331676,
+    "zero_mutual": 0.26508384533980783,
+    "degree_mean": 8.773333333333333,
+    "degree_sd": 7.268635818822309,
+    "degree_max": 44
+  },
+  "p2p-Gnutella04": {
+    "auc": 0.5130093311725126,
+    "zero_mutual": 0.9840446125868141,
+    "degree_mean": 1.4444444444444444,
+    "degree_sd": 1.8227641470586557,
+    "degree_max": 13
+  },
+  "soc-Epinions1": {
+    "auc": 0.6592721960294121,
+    "zero_mutual": 0.4389903428282421,
+    "degree_mean": 3.92,
+    "degree_sd": 5.129245125313817,
+    "degree_max": 42
+  },
+  "wiki-Vote": {
+    "auc": 0.6159788306741485,
+    "zero_mutual": 0.4129066763688609,
+    "degree_mean": 4.191111111111111,
+    "degree_sd": 5.14059323088611,
+    "degree_max": 43
+  }
+}

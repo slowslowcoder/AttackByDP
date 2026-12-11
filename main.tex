@@ -1,0 +1,653 @@
+\documentclass[sigconf,review,anonymous,nonacm]{acmart}
+% Target: AsiaCCS 2027 (updated December 3, 2026).
+% CFP: https://asiaccs2027.cityu.edu.mo/call-for-papers/index.html
+% Submission formatting tasks are recorded in README.md.
+\settopmatter{printacmref=false,printfolios=true}
+\usepackage{amsmath,mathtools}
+\usepackage{booktabs,graphicx,balance,placeins}
+\usepackage{algorithm,algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{microtype}
+\emergencystretch=2em
+\newcommand{\EE}{\mathbb E}
+\newcommand{\PP}{\mathbb P}
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\Lap}{\mathrm{Lap}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\cH}{\mathcal H}
+\newcommand{\cF}{\mathcal F}
+\newcommand{\cG}{\mathcal G}
+\newtheorem{claim}{Claim}
+\title{When Differential Privacy Guides the Attacker: Link Disclosure Through Targeted Node Compromise}
+\author{Anonymous Author(s)}
+\begin{document}
+\begin{abstract}
+\textcolor{black}{A social network information release satisfying differential privacy (DP) retains its formal privacy guarantee under the stated privacy model and parameters. This guarantee does not ensure that the release is harmless for other security goals: an attacker may use it to select users to compromise and obtain their connections directly.} We study this threat when an attacker sees noisy information about each user's number of connections (degree) and can compromise a limited number of users to obtain their exact neighborhoods. We establish performance guarantees for attacks based on noisy degrees and show that noise need not change the most valuable targets when their degrees are sufficiently separated. For power-law (Chung--Lu) random graphs, we show that noisy and true degrees select the same targets with high probability when the number of compromised users is much smaller than the number of users. This suggests that an attack guided by DP-protected degrees can be as effective as one guided by publicly released exact degrees. We then study compromise attacks with prior knowledge of network structure. We use Bayesian target selection to combine this knowledge with noisy degrees, bound the resulting disclosure, and show that even heavily noised degrees can improve the choice of targets. Experiments on nine real networks show that noisy-degree attacks often approach the true-degree baseline, revealing $98.4\%$ as many edges on Facebook. When the attacker also knows the neighborhoods of a random $5\%$ of users, adding the noisy degrees increases disclosure in every trial on every network.
+\end{abstract}
+\ccsdesc[500]{Security and privacy~Privacy protections}
+\ccsdesc[300]{Theory of computation~Design and analysis of algorithms}
+\ccsdesc[300]{Mathematics of computing~Probabilistic algorithms}
+\keywords{graph privacy, differential privacy, link disclosure, adaptive compromise, Bayesian target selection, submodular coverage}
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+Differential privacy (DP) is widely regarded as the gold standard for rigorous privacy protection in statistical data release~\cite{kifer2020guidelines,amin2024practical}. It provides a mathematical framework for releasing useful information about a dataset while limiting the effect of an individual contribution on the release. A randomized algorithm satisfies DP when its output distributions are sufficiently similar on datasets that differ in one protected contribution~\cite{dwork2006}. The \emph{privacy budget} $\varepsilon>0$ quantifies this similarity: changing one protected contribution changes the probability of any set of outputs by at most a factor of $e^{\varepsilon}$, so a smaller $\varepsilon$ gives stronger privacy.
+
+In the central model, a trusted data collector holds the original records and applies the private algorithm before publishing its output. Local differential privacy (LDP) moves this protection to the users: each user randomizes their own data before sending a report, so the data collector receives information that is already protected by the privacy mechanism~\cite{qin2017,imola2021}. LDP has been deployed in commercial products, including Apple's collection of emoji and Safari usage statistics~\cite{apple2017privacy} and Google's RAPPOR system in Chrome~\cite{erlingsson2014rappor}.
+
+Graph local differential privacy (Graph-LDP) applies this local model to graph data, such as social networks, where nodes represent users and edges represent their connections. Each user holds a list of their own neighbors and randomizes information about that list before reporting it~\cite{qin2017,imola2021}. We focus on edge-LDP, which limits how much the distribution of a user's report can change when one connection in their neighbor list changes. Edge-LDP protects the existence of a connection between two users. It is intended for settings in which these connections are sensitive: users may not want others to know that they are connected to particular individuals. Edge-LDP is a well-studied research topic~\cite{qin2017,imola2021,zhu2023}.
+
+\subsection{Our problem statement}
+
+Edge-LDP limits the information that an attacker can infer from published reports or releases.
+However, attackers do not need to rely solely on these releases.
+Users may be bribed or their accounts compromised~\cite{korolova2008link,effendy2012}, and compromising a user reveals exactly that user's whole neighborhood.
+We consider an attacker whose goal is to learn as many of the private connections as possible, the very information edge-LDP is meant to protect.
+The DP guarantee concerns only what a release reveals about any individual connection.
+It does not extend to this form of compromise, nor was it designed to do so.
+
+We study a release that reports each user's degree, or number of connections, with added noise. Such noisy degree releases are widely used as a component of edge-LDP algorithms, including those for subgraph counting~\cite{imola2021,hillebrand2025}, $k$-core decomposition~\cite{dhulipala2022,henzinger2024,mundra2025}, and graph neural networks~\cite{zhu2023}. Related noisy counts of neighbors within groups are also used for synthetic graph generation~\cite{qin2017}. These releases may also help an attacker with a limited compromise budget: targeting well-connected users can reveal substantially more information than selecting users at random. We therefore ask how much a private release can increase the number of connections revealed through a fixed number of compromises.
+
+\subsection{Our contributions}
+
+In this paper, we demonstrate theoretically and empirically that DP-protected degree releases can improve an attacker's choice of users to bribe or compromise. In some settings, attackers guided by noisy degrees reveal nearly as many edges as attackers with access to the true degrees.
+
+\paragraph{Attacks approaching the effectiveness of true-degree selection.}
+We consider the common approach of publishing each node's degree using the Laplace mechanism~\cite{imola2021}, which adds independent Laplace noise to each degree.
+We analyze two attacks: a simultaneous attack that selects the $k$ users with the largest noisy degrees, and a sequential attack that selects users one at a time while discounting links already revealed. Let $\OPT_G$ be the number of edges revealed by the best $k$ users chosen with full knowledge of the graph $G$, and let $n$ be the number of users. Without noise, the simultaneous attack reveals at least $\tfrac12\OPT_G$ edges~\cite{ausiello2012coverage}, and the sequential attack reveals at least $(1-1/e)\OPT_G$ edges by the standard greedy bound for submodular maximization~\cite{nemhauser1978}. With Laplace noise of fixed variance, we show that, with probability at least $1-\delta$, these guarantees become $\tfrac12\OPT_G-O\bigl(k\log\tfrac{n}{\delta}\bigr)$ and $(1-1/e)\OPT_G-O\bigl(k\log\tfrac{n}{\delta}\bigr)$, respectively. Thus, each bound differs from its noiseless counterpart by only an additive $O\bigl(k\log\tfrac{n}{\delta}\bigr)$ term. In a graph with a core--periphery structure, where a small core is incident to a large fraction of the edges, compromising a few core nodes can reveal a large portion of the graph's edges. In such a setting, we may have $\OPT_G=\Omega(n)$ even for small $k$. The additive term is then $o(\OPT_G)$ whenever $k\log(n/\delta)=o(n)$, as is the case for fixed $k$ and $\delta$, so the degradation in the guarantee due to noise is small relative to $\OPT_G$.
+
+We conducted experiments on nine SNAP networks~\cite{snap2014}. On Facebook, with $k=50$ and the privacy budget $\varepsilon=0.1$, the simultaneous noisy-degree attack reveals $98.4\%$ as many edges as true-degree selection, and the sequential attack reveals $98.1\%$. This privacy budget gives strong privacy. Many works on graph LDP use larger budgets, typically $\varepsilon\ge1$~\cite{imola2021,ye2022lfgdpr,zhu2023}, under which the noise is smaller and noisy-degree selection should come even closer to true-degree selection.
+
+\paragraph{Exact recovery of the most connected users.}
+When the $k$th and $(k+1)$st largest true degrees differ by more than a threshold of order $\log\tfrac{n}{\delta}$, the attack selects exactly the users that true degrees would select and so reveals exactly the same edges.
+
+Such gaps are likely among the most connected users of social networks, whose degrees typically follow a power law: a few users have very many connections, while most users have few~\cite{mislove2007}. To study this setting, we use the Chung--Lu model~\cite{chung2002components,chung2002distances}, in which each user's expected degree is set by a weight, and which is widely used to generate power-law networks~\cite{miller2011efficient,pinar2012similarity,kolda2014bter}. For these graphs, Theorem~\ref{th:chung-lu} shows that, with high probability, noisy and true degrees select the same $k$ users when $k$ is much smaller than $n$. Simulations confirm this at moderate graph sizes: with $k=5$ and power-law exponent $\gamma=2.3$, both select exactly the $k$ highest-weight users in all $100$ trials once $n\ge10^5$. Such exact recovery is more frequent when degrees are more skewed.
+
+\paragraph{Stronger attacks using prior knowledge.}
+We also confirm that compromise attacks using prior knowledge can be strengthened by noisy degrees. Building on prior work on Bayesian link inference~\cite{seyed2019}, we use Bayesian target selection to combine prior knowledge of network structure with noisy degrees. The attacker estimates how many new edges each remaining user would reveal and updates these estimates after every compromise. We give a performance guarantee that depends on how uncertain the attacker remains about the graph. We also show that even heavily noised degrees can help the attacker choose better targets than prior knowledge alone. We evaluate two forms of prior knowledge, both learned from users whose neighborhoods are public.
+
+With an edge-level prior based on mutual public neighbors, experiments on subgraphs from nine SNAP networks show that noisy degrees can increase disclosure beyond prior knowledge alone, although we observe no gain at the strongest privacy settings. With a degree prior learned from a random $5\%$ of users, adding noisy degrees increases disclosure in every trial on all nine full networks. On ca-HepTh, the combined attack reaches $76\%$ of the true-degree baseline, compared with $43\%$ for noisy degrees alone and $58\%$ for the prior alone.
+\subsection{Related work}\label{sec:related}
+\paragraph{Account compromise and link disclosure.}
+Korolova et al.~\cite{korolova2008link} study how an attacker can expose social network links by bribing users or compromising their accounts. Their strategies use public degrees to select highly connected users, including an adaptive strategy that discounts links already revealed. Effendy, Yap, and Halim~\cite{effendy2012} further develop attacks on link privacy using degree information. We build on this compromise model and study what happens when the attacker observes degrees protected by edge-LDP.
+
+\paragraph{Private releases of degree information.}
+The graph-LDP applications discussed above motivate our choice of noisy degrees as the attacker's input. Degree information also appears in central-DP releases. Hay et al.~\cite{hay2009} release a private sorted degree sequence to estimate the degree distribution. Sorting removes the association between degrees and user identities, so this release alone does not identify targets. Karwa and Slavkovi\'c~\cite{karwa2016} use noisy degrees for inference in the $\beta$-model and for generating synthetic graphs. Our attacks require access to degree reports associated with individual users; releasing only an aggregate distribution or a synthetic graph does not automatically provide this input.
+
+\paragraph{Graph reconstruction and Bayesian inference.}
+GRAND~\cite{azogagh2025grand} reconstructs graphs from common-neighbor counts and optional partial edge information. D'Silva et al.~\cite{dsilva2026sok} evaluate reconstruction and link inference against DP graph releases. Structural knowledge can also help estimate missing links: Clauset, Moore, and Newman~\cite{clauset2008hierarchical} use hierarchical network structure, while SeyedHassani et al.~\cite{seyed2019} combine prior information and propagated data through Bayesian inference. Blink~\cite{zhu2023} combines noisy degrees and privatized adjacency lists through Bayesian estimation to improve graph neural network training. These works motivate combining private reports with structural knowledge. Our method uses Bayesian target selection to choose accounts whose compromise reveals actual connections, and updates its estimates using the information obtained after each compromise.
+
+\paragraph{Poisoning attacks on graph-LDP.}
+Roy Chowdhury et al.~\cite{imola2025poison} study degree estimation when malicious users manipulate their reports, and use the redundancy of reports from both endpoints of an edge to limit the damage. Their setting concerns the accuracy of graph-LDP analysis under malicious reporting. In our setting, users report honestly through the privacy mechanism, and the attacker uses these reports to select users to bribe or compromise.
+
+\paragraph{Other graph privacy notions.}
+Node-DP protects all of a user's connections together. Kasiviswanathan et al.~\cite{kasiviswanathan2013} study the resulting accuracy limitations in the central model and give algorithms for bounded-degree graphs. Raskhodnikova et al.~\cite{raskhodnikova2026} establish strong accuracy limitations under node-LDP, even for edge counting on sparse graphs. Weight-DP instead assumes that the topology is public and protects edge weights, as in Sealfon's work on shortest paths and distances~\cite{sealfon2016} and Pfisterer et al.'s work on below-threshold triangle counting under weight-LDP~\cite{pfisterer2026}. We focus on edge-LDP, where the existence of an individual connection is sensitive and noisy degrees support the applications described above.
+
+\section{Model and Privacy Accounting}\label{sec:model}
+Let $G=(V,E)$ be a simple undirected graph on a known set of users $V=[n]$. An edge $\{u,v\}\in E$ means that $u$ and $v$ are connected, for example as friends. Write $A_{uv}=\ind\{\{u,v\}\in E\}$, and let $d_v=\sum_{u\ne v}A_{uv}$ be the degree of $v$, that is, its number of connections.
+
+\subsection{Edge privacy}\label{sec:edge-privacy}
+Each user $v$ knows its own \emph{adjacency list} $\mathbf{a}_v=(A_{uv})_{u\ne v}\in\{0,1\}^{n-1}$, which records whom $v$ is connected to. Under edge-LDP, user $v$ never sends $\mathbf{a}_v$ itself. Instead, it sends the output of a randomized algorithm $R$ applied to $\mathbf{a}_v$. The aim is that the report looks almost the same whether or not any single connection exists.
+
+\begin{definition}[Edge-LDP~\cite{qin2017,imola2021}]\label{def:edgeldp}
+Let $\varepsilon>0$. A randomized algorithm $R$ is \emph{$\varepsilon$-edge-LDP} if $\PP(R(\mathbf{a}_v)\in S)\le e^{\varepsilon}\,\PP(R(\mathbf{a}'_v)\in S)$ for every set of outputs $S$ and all adjacency lists $\mathbf{a}_v,\mathbf{a}'_v\in\{0,1\}^{n-1}$ that differ in one entry.
+\end{definition}
+
+Here $e\approx2.718$ is the base of the natural logarithm, and the parameter $\varepsilon$ is called the \emph{privacy budget}. A smaller $\varepsilon$ forces the two probabilities to be closer and thus gives stronger privacy. For small $\varepsilon$, $e^{\varepsilon}\approx1+\varepsilon$. With $\varepsilon=0.1$, for instance, adding or removing one connection changes the probability of any outcome by at most about $10\%$, so no one who sees the report can be confident whether that connection exists. Edge-LDP protects each user's report separately. Because the attacker sees the reports of all users, we also measure the privacy of the release as a whole.
+
+\begin{definition}[Graph-edge-DP]\label{def:graphdp}
+Let $\varepsilon>0$. A mechanism $\mathcal{M}$ that releases information about the whole graph is \emph{$\varepsilon$ graph-edge-DP} if $\PP(\mathcal{M}(G)\in S)\le e^{\varepsilon}\,\PP(\mathcal{M}(G')\in S)$ for every set of outputs $S$ and all graphs $G,G'$ on $V$ that differ in one edge.
+\end{definition}
+
+\subsection{Noisy degrees}\label{sec:noisy-degrees}
+In our setting, each user's degree $d_v$ is sensitive information, because it is computed from the user's private connections. Reporting $d_v$ exactly would reveal whether a connection had been added or removed, so it would not satisfy edge-LDP for any $\varepsilon$. The release we study therefore lets each user report its degree with added random noise.
+
+\begin{definition}[Noisy-degree mechanism]\label{def:noisy}
+Let $b>0$. The \emph{Laplace distribution} $\Lap(b)$ has density $\frac1{2b}e^{-|x|/b}$ on $\mathbb{R}$. In the \emph{noisy-degree mechanism} with scale $b$, each user $v$ reports
+\begin{equation}\label{eq:lap}
+ Y_v=d_v+\eta_v,\qquad \eta_v\stackrel{\mathrm{iid}}\sim\Lap(b),
+\end{equation}
+and the release is $Y=(Y_v)_{v\in V}$.
+\end{definition}
+
+The noise $\eta_v$ has mean zero and variance $2b^2$, and $\PP(|\eta_v|>t)=e^{-t/b}$ for $t\ge0$. The following standard result~\cite{dwork2006} shows how to choose $b$.
+
+\begin{theorem}[Privacy of noisy degrees]\label{th:privacy}
+Let $\varepsilon_{\mathrm{user}}>0$ and $b=1/\varepsilon_{\mathrm{user}}$. In the noisy-degree mechanism, each report $Y_v$ is $\varepsilon_{\mathrm{user}}$-edge-LDP, and the complete release $Y$ is $2\varepsilon_{\mathrm{user}}$ graph-edge-DP.
+\end{theorem}
+
+The factor $2$ arises because each edge is counted in two degrees. For example, $\varepsilon_{\mathrm{user}}=0.1$ gives $b=10$, so the noise has variance $200$ and standard deviation about $14$. For a desired graph-edge budget $\varepsilon$, we set $b=2/\varepsilon$.
+
+\subsection{Attack model}\label{sec:attack-model}
+The attacker observes the release $Y=\mathcal{M}(G)$ and can compromise at most $k\ll n$ users, for example by stealing their passwords. Unless stated otherwise, $\mathcal{M}$ is the noisy-degree mechanism~\eqref{eq:lap}. Compromising $v$ reveals its whole adjacency list $\mathbf{a}_v$, that is, whom $v$ is and is not connected to. The attacker wants to learn as many edges, or \emph{positive links}, as possible. An edge is learned once either of its endpoints is compromised, and an edge between two compromised users counts only once.
+
+\begin{definition}[Disclosure]\label{def:disclosure}
+The number of \emph{distinct positive links disclosed} by compromising a set $S\subseteq V$ is
+\begin{equation}\label{eq:coverage}
+ f_G(S)=\sum_{\{u,v\}\in E}\ind\{u\in S\ \text{or}\ v\in S\}.
+\end{equation}
+The best disclosure with $k$ compromises is $\OPT_G=\max_{|S|=k}f_G(S)$.
+\end{definition}
+
+Achieving $\OPT_G$ requires knowing $G$. The function $f_G$ is nonnegative, monotone, and submodular: compromising one more user never reduces disclosure, but it adds less once more of that user's neighbors have already been compromised. Precisely, compromising $v\notin S$ after $S$ reveals the edges from $v$ to users outside $S\cup\{v\}$ that were not disclosed by $S$:
+\begin{equation}\label{eq:marginal}
+ \Delta_G(v\mid S)=\sum_{u\notin S\cup\{v\}}A_{uv}.
+\end{equation}
+We consider two kinds of attackers: one that chooses all targets in advance, and one that adapts its choices to what earlier compromises revealed.
+
+\begin{definition}[Compromise policies]\label{def:policies}
+A \emph{simultaneous} policy picks a set $S$ of $k$ users based only on $Y$. A \emph{sequential} policy compromises users $v_1,v_2,\dots,v_k$ one at a time. After $t$ compromises, let $S_t=\{v_1,\dots,v_t\}$, and let the \emph{history} $H_t=\{(v_1,\mathbf{a}_{v_1}),\dots,(v_t,\mathbf{a}_{v_t})\}$, with $H_0=\emptyset$, pair each compromised user with its adjacency list. The policy chooses $v_{t+1}\notin S_t$ based on $Y$ and $H_t$.
+\end{definition}
+
+Policies may also use public knowledge of how the graph was generated. In all core results, a compromised user reveals only its own edges, not the edges among its neighbors.
+
+\paragraph{Practical interpretation.} Account compromise is common in practice: credentials are stolen at scale through data breaches, phishing, and malware~\cite{thomas2017}. The two policy classes model attackers with different timing. A simultaneous attacker commits to all $k$ targets before learning anything from them, as in a single targeted phishing campaign or a one-time attempt to bribe chosen users~\cite{korolova2008link}. This is natural when the compromises must be carried out together, for example because a compromised account may soon be detected and recovered. A sequential attacker compromises accounts over time and uses what each compromise reveals to choose the next target. Such behavior has been observed: manual account hijackers use a victim's contacts to select their next phishing targets~\cite{bursztein2014}, and socialbots infiltrating a social network are more often accepted by users with whom they already share friends~\cite{boshmaf2011}.
+
+\section{Degree-Guided Compromise}\label{sec:degree}
+Algorithm~\ref{alg:degree} gives both attacks: the simultaneous attack takes the $k$ largest noisy degrees, and the sequential attack compromises one vertex at a time, subtracting each link not disclosed by earlier compromises from its other endpoint's score. For $\delta\in(0,1)$ define $\beta=b\log(n/\delta)$ and the event $\cG_\delta=\{\max_v|\eta_v|\le\beta\}$. A Laplace tail bound and union bound give $\PP(\cG_\delta)\ge1-\delta$.
+
+\begin{algorithm}[t]
+\caption{Degree-guided attacks (simultaneous or sequential)}\label{alg:degree}
+\begin{algorithmic}[1]
+\Require Noisy degrees $Y$, compromise budget $k$, mode $\in\{\text{simultaneous},\text{sequential}\}$
+\State $S\gets\emptyset$; $z_v\gets Y_v$ for all $v$
+\For{$t=1,\dots,k$}
+ \State $v\gets\arg\max_{u\notin S}z_u$
+ \State Compromise $v$ if sequential mode
+ \State $S\gets S\cup\{v\}$
+ \If{sequential mode}
+  \State Read the incident edges of $v$
+  \For{each $u\notin S$ with $A_{uv}=1$}
+   \State $z_u\gets z_u-1$
+  \EndFor
+ \EndIf
+\EndFor
+\State \Return $S$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Approximation guarantees under noise}\label{sec:approx}
+\begin{theorem}[Coverage under noisy degrees]\label{th:degree}
+For every fixed graph and $k<n$, with probability at least $1-\delta$, the simultaneous attack of Algorithm~\ref{alg:degree} returns $S_{\rm sim}$ with
+\begin{equation}\label{eq:sim}
+ f_G(S_{\rm sim})\ge\tfrac12\OPT_G-k\beta,
+\end{equation}
+while its sequential attack returns $S_{\rm seq}$ with
+\begin{equation}\label{eq:seq}
+ f_G(S_{\rm seq})\ge \bigl(1-(1-1/k)^k\bigr)\OPT_G-2k\beta.
+\end{equation}
+Since $(1-1/k)^k<1/e$ for every $k\ge1$, it follows that $f_G(S_{\rm seq})\ge(1-1/e)\OPT_G-2k\beta$ for every $k$.
+\end{theorem}
+The proof of Theorem~\ref{th:degree} is given in Appendix~\ref{app:degree}.
+
+The coefficients of $\OPT_G$ in~\eqref{eq:sim} and~\eqref{eq:seq} arise from worst-case approximation arguments: the factor $1/2$ accounts for double-counting edges in the sum of selected degrees, while $1-(1-1/k)^k$ follows from the greedy analysis for submodular coverage. These factors can be conservative for particular graphs; we do not claim that they are tight.
+
+Since $1-1/e>0.63$, Theorem~\ref{th:degree} guarantees that, for every $k$, the sequential attack discloses more than $63\%$ of the best possible $\OPT_G$ edges, up to the additive loss $2k\beta$. The simultaneous attack is guaranteed at least half of $\OPT_G$, up to $k\beta$. Without noise, the sequential guarantee matches the $(1-1/e)$ bound for greedy maximization of a monotone submodular function~\cite{nemhauser1978}.
+
+Each bound differs from its noiseless counterpart ($\beta=0$) only by an additive term, $k\beta$ or $2k\beta$, which is $O\bigl(k\log\frac n\delta\bigr)$ for a fixed noise scale $b$. In a graph with a core--periphery structure~\cite{borgatti2000}, where a small core is incident to a large fraction of the edges, compromising a few core nodes can reveal a large portion of the graph's edges. In such a setting, we may have $\OPT_G=\Omega(n)$ even for small $k$. The loss due to noise then becomes negligible as the graph grows. The additive term is $O\bigl(k\log\frac n\delta\bigr)$, whereas $\OPT_G$ grows at least linearly in $n$, so their ratio tends to zero whenever $k\log(n/\delta)$ grows more slowly than $n$. For example, if $k$ and $\delta$ are fixed, the additive term grows only logarithmically in $n$.
+
+\subsection{Experiments on real networks}\label{sec:degree-exp}
+\paragraph{Setup.} We use nine SNAP datasets~\cite{snap2014}: the collaboration networks ca-AstroPh, ca-CondMat, ca-GrQc, and ca-HepTh~\cite{leskovec2007densification}, the email network email-Enron~\cite{klimt2004enron,leskovec2009community}, the Facebook ego networks~\cite{mcauley2012}, the peer-to-peer network p2p-Gnutella04~\cite{leskovec2007densification,ripeanu2002gnutella}, the trust network soc-Epinions1~\cite{richardson2003trust}, and the Wikipedia voting network wiki-Vote~\cite{leskovec2010signed,leskovec2010predicting}. We evaluate \emph{both} attack modes with ten independent DP releases and, unless stated otherwise, per-user $\varepsilon_{\rm user}=0.1$. The full degree vector is then at most $0.2$-graph-edge-DP.
+
+\paragraph{Effect of the number of compromised users.} Figure~\ref{fig:legacy} shows how disclosure on the Facebook network depends on the budget $k$ and the privacy parameter $\varepsilon_{\rm user}$ in both attack modes. With $\varepsilon_{\rm user}=0.1$, the noisy-degree attacks reveal at least $96.9\%$ as many edges as true-degree selection for every budget up to $k=300$, and both reveal several times more edges than random selection (Figure~\ref{fig:legacy}(a, b)).
+
+These attacks are much stronger than Theorem~\ref{th:degree} guarantees. The theorem allows noise to cost up to $k\beta$ edges in the simultaneous attack and $2k\beta$ in the sequential attack, a loss that grows linearly with $k$. On Facebook with $\delta=0.1$, $\beta=10\log(4039/0.1)\approx106$, so at $k=300$ the allowed loss in the sequential attack is about $63{,}600$ edges, more than the whole disclosure. The observed gap between attacks using true degrees and attacks using degrees published from DP is far smaller. In the sequential attack, it grows with $k$, as the theorem suggests, but only from $29$ edges at $k=10$ to $1{,}280$ edges at $k=300$, about $2\%$ of $2k\beta$. In the simultaneous attack, it never exceeds $265$ edges, and at $k=300$ the attack using degrees published from DP reveals slightly more edges than the one using true degrees. The additive term in Theorem~\ref{th:degree} is thus a conservative worst-case bound.
+
+\paragraph{Effect of the privacy budget.} Lowering $\varepsilon_{\rm user}$ matters only at the strongest privacy levels (Figure~\ref{fig:legacy}(c, d)): at $\varepsilon_{\rm user}=0.01$ the attacks reveal about half as many edges as true-degree selection, but at $\varepsilon_{\rm user}=0.05$ they already reveal more than $90\%$, and this ratio stays above $90\%$ for every larger budget we test, up to $\varepsilon_{\rm user}=0.2$. A budget of $\varepsilon_{\rm user}=0.05$ is already a very strong guarantee by the standards of the literature: Imola et al.~\cite{imola2021} regard $\varepsilon\le1$ as a strong privacy guarantee for edge LDP, following Li et al.~\cite{li2016dpbook}, and evaluate their graph algorithms mainly at $\varepsilon=1$ and $2$. This implies that, in practical settings, attackers using information released from DP are usually as strong as attackers who know the true information.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/degree_snap.pdf}
+\Description{Four panels for the Facebook network. Panels (a) and (b) plot disclosed edges against the number of compromised vertices k from 1 to 300 at per-user epsilon 0.1, for simultaneous and sequential attacks; the curve for attacks using DP-published degrees nearly coincides with the curve for attacks using true degrees, reaching about 37,600 edges in the simultaneous attack and about 40,000 to 41,300 edges in the sequential attack at k equal to 300, while random attacks stay below about 13,000 edges. Panels (c) and (d) plot disclosed edges against per-user epsilon from 0.01 to 0.2 at k equal to 200; the curve for attacks using DP-published degrees rises from about 16,000 edges at 0.01 to near the true-degree level of about 30,400 edges (simultaneous) or 32,400 edges (sequential) by 0.1, while random attacks stay near 8,600 edges.}
+\caption{Disclosure on Facebook in both attack modes: (a, b) against the budget $k$ at $\varepsilon_{\rm user}=0.1$, and (c, d) against $\varepsilon_{\rm user}$ at $k=200$. Lines are means over ten DP releases, and shaded bands show one standard deviation.}\label{fig:legacy}
+\end{figure}
+
+\paragraph{All nine networks.} Table~\ref{tab:snap} extends the comparison to all nine networks with $k=50$ and $\varepsilon_{\rm user}=0.1$. On most networks, noisy-degree selection comes close to true-degree selection: on Facebook, the simultaneous attack reveals $12{,}434.5/12{,}639\simeq98.4\%$ of its true-degree benchmark. On sparse ca-HepTh and p2p-Gnutella04, the noisy-degree attacks reveal only about half as many edges. This difference matches the additive form of the loss in Theorem~\ref{th:degree}: noise costs each selected vertex a number of edges on the order of the noise scale, here $b=1/\varepsilon_{\rm user}=10$, regardless of how large its degree is. On Facebook, the $50$ largest degrees are all at least $197$, so this loss is small relative to each target. On ca-HepTh and p2p-Gnutella04, the $50$th largest degree is only $37$ and $41$, respectively, and $530$ and $271$ vertices outside the true top $50$ have degrees within $2b$ of it, so noise frequently replaces true targets with lower-degree vertices.
+\input{results/degree_snap/table_snap.tex}
+
+\section{Exact Recovery for Power-Law Networks}\label{sec:exact}
+In this section, we show that under a condition on the degrees, noise causes no loss at all: the simultaneous noisy-degree attack selects exactly the same users as true-degree selection. Section~\ref{sec:chung-lu} gives a sufficient condition and shows that it holds with high probability in Chung--Lu graphs, and Section~\ref{sec:cl-exp} examines this result in simulations.
+
+\subsection{Recovery guarantees}\label{sec:chung-lu}
+\paragraph{Recovery under a degree gap.} A sufficient condition for exact top-$k$ recovery is that the $k$th and $(k+1)$st largest degrees differ by more than $2\beta=2b\log(n/\delta)$, a threshold that grows only logarithmically with $n$. Lemma~\ref{lem:gap} below formalizes this condition, and Figure~\ref{fig:recovery-illustration}(a) illustrates it. Such gaps are plausible among the highest-ranked users. Many networks contain a small number of very highly connected users~\cite{barabasi1999,mislove2007,clauset2009powerlaw}, a pattern commonly described by a heavy-tailed distribution.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/recovery_illustration.pdf}
+\Description{Two panels. Panel (a) is a schematic: six users ranked by degree, each shown as a point with a horizontal interval of half-width beta. The intervals of the top three users, in orange, lie to the right of a shaded gap and do not overlap the intervals of the other three users, in gray; an arrow marks that the gap between the third and fourth degrees exceeds two beta. Panel (b) plots, on linear axes, the gap between consecutive Chung-Lu weights against the rank k from 1 to 15 for n equal to 100,000, with a dashed horizontal line at two beta of about 55; the vertical axis is cut at 300. Both curves decrease steeply; the curve for gamma 2.3 starts above the top of the axis. The curve for gamma 2.3 stays above the line up to k equal to 12, and the curve for gamma 2.7 up to k equal to 3.}
+\caption{(a) With high probability, each noisy degree lies within $\beta$ of the true degree. If the $k$th and $(k+1)$st largest degrees differ by more than $2\beta$, the intervals of the top-$k$ users (orange) do not overlap those of the others (gray), so noise cannot change the top-$k$ set (Lemma~\ref{lem:gap}). (b) The gap $w_k-w_{k+1}$ between consecutive Chung--Lu weights ($c=1$, $n=10^5$) against $2\beta$ for $b=2$ ($\varepsilon_{\rm user}=0.5$) and $\delta=0.1$. Markers show the largest $k$ whose gap still exceeds $2\beta$: $k=12$ for $\gamma=2.3$ and $k=3$ for $\gamma=2.7$.}\label{fig:recovery-illustration}
+\end{figure}
+
+\begin{lemma}[Exact top-$k$ recovery under a gap]\label{lem:gap}
+Let $x_1,\dots,x_n$ be real numbers with decreasing order $x_{[1]}\ge\dots\ge x_{[n]}$, and let $\tilde x_i=x_i+\eta_i$ with $\eta_i\stackrel{\mathrm{iid}}\sim\Lap(b)$. Let $\delta\in(0,1)$ and $\beta=b\log(n/\delta)$. If $x_{[k]}-x_{[k+1]}>2\beta$, then with probability at least $1-\delta$ the indices of the $k$ largest values of $(\tilde x_i)$ and of $(x_i)$ coincide.
+\end{lemma}
+The proof of Lemma~\ref{lem:gap} is given in Appendix~\ref{app:gap}.
+
+Applying Lemma~\ref{lem:gap} to the degrees shows that if $d_{[k]}-d_{[k+1]}>2\beta$, then with probability at least $1-\delta$ the simultaneous attack selects exactly the $k$ vertices with the largest true degrees, and hence discloses exactly the same edges as an attack given all true degrees.
+
+\paragraph{Chung--Lu graphs.} Chung--Lu random graphs~\cite{chung2002components,chung2002distances} are widely used to generate power-law networks~\cite{miller2011efficient,pinar2012similarity,kolda2014bter}. We use the following version with deterministic power-law weights.
+
+\begin{definition}[Chung--Lu graph with power-law weights]\label{def:chung-lu}
+Let $\gamma>2$ and $c>0$, and set $\alpha=1/(\gamma-1)$. Assign each vertex $i\in\{1,\dots,n\}$ the weight $w_i=c(n/i)^\alpha$, and let $W=\sum_{i=1}^n w_i$. A \emph{Chung--Lu graph} with these weights is a simple undirected graph on $\{1,\dots,n\}$ in which each pair $\{i,j\}$ with $i<j$ is an edge independently with probability $p_{ij}=\min\{w_iw_j/W,1\}$.
+\end{definition}
+
+The weight $w_i$ is approximately the expected degree of vertex $i$, so vertex $1$ is expected to be the most connected and vertex $n$ the least. The fraction of vertices with weight at least $x$ decays as $x^{-(\gamma-1)}$, so the degrees follow a power law with exponent $\gamma$; a smaller $\gamma$ means a heavier tail, with more users of very high degree.
+
+\paragraph{Recovery in Chung--Lu graphs.} Our main result for power-law networks shows that, in Chung--Lu graphs, noisy and true degrees select exactly the same $k$ most connected users with high probability, even as $k$ grows with $n$.
+
+\begin{theorem}[Exact noisy top-$k$ recovery in Chung--Lu graphs]\label{th:chung-lu}
+Fix $\gamma>2$ and $c,b>0$, and let $G$ be a Chung--Lu graph with weights $w_i=c(n/i)^\alpha$ as in Definition~\ref{def:chung-lu}. Let $d_i$ be its realized degrees and $Y_i=d_i+\eta_i$, where the $\eta_i\sim\Lap(b)$ are independent of each other and of the graph. If $1\le k<n$ and
+\begin{equation}\label{eq:clregime}
+ k=o\!\left(\frac{n^{1/(2\gamma-1)}}{(\log n)^{(\gamma-1)/(2\gamma-1)}}\right),
+\end{equation}
+then, for all sufficiently large $n$, the top-$k$ vertex sets under $(d_i)$ and $(Y_i)$ both equal $\{1,\dots,k\}$ with probability at least $1-2/n$, over the graph and the noise. Consequently, simultaneous noisy-degree and true-degree selection disclose exactly the same edges on this event.
+\end{theorem}
+
+We prove Theorem~\ref{th:chung-lu} in Appendix~\ref{app:chung-lu}. Condition~\eqref{eq:clregime} requires $k=\tilde o(n^{1/(2\gamma-1)})$, where $\tilde o(\cdot)$ hides logarithmic factors. When $\gamma=2.3$, so that the degree distribution is highly skewed, this is $k=\tilde o(n^{1/3.6})\approx\tilde o(n^{0.28})$. On the other hand, when $\gamma=2.7$, so that the degree distribution is less skewed, it is $k=\tilde o(n^{1/4.4})\approx\tilde o(n^{0.23})$. In other words, a less skewed degree distribution imposes a stronger requirement on $k$.
+
+The requirement ensures that the gap between the $k$th and $(k+1)$st degrees is large enough to survive both the DP noise and the randomness of the graph. Figure~\ref{fig:recovery-illustration}(b) shows that this gap stays above $2\beta$ for the most connected users: up to $k=12$ for $\gamma=2.3$ and up to $k=3$ for $\gamma=2.7$. It stays above $2\beta$ for more users when $\gamma=2.3$, because the top weights of a more skewed distribution are larger and farther apart.
+
+\subsection{Experiments on the Chung--Lu model}\label{sec:cl-exp}
+Theorem~\ref{th:chung-lu} gives an asymptotic guarantee. We now examine when noisy degrees select exactly the same users as true degrees at finite graph sizes. We vary the number of users $n$, the number of compromises $k$, and the power-law exponent $\gamma$ to see how each affects target selection.
+
+\paragraph{Experimental setup.} We generate Chung--Lu graphs as in Definition~\ref{def:chung-lu}, with $c=1$ and $\gamma\in\{2.3,2.7\}$. The smaller exponent gives a more skewed degree distribution. Each user releases its degree with independent Laplace noise of scale $b=10$, corresponding to $\varepsilon_{\rm user}=0.1$ and a privacy budget of $0.2$ for the complete release. This is the same noise scale used in Section~\ref{sec:degree-exp}.
+
+For each exponent, we first fix $k=5$ and vary $n$ over $\{10^3,3\times10^3,10^4,3\times10^4,10^5,3\times10^5,10^6\}$. We then fix $n=10^5$ and vary $k$ over $\{1,2,3,5,8,10,15,20,30,40,50\}$. Each setting uses $100$ independent graphs and one noisy-degree release per graph. When varying $k$, we reuse each graph and its release across all compromise budgets.
+
+\paragraph{What counts as recovery.} Let $T_d$ be the set of $k$ users selected by true degrees, and let $S_{\rm sim}$ be the noisy-degree target set from Section~\ref{sec:degree}. The event $S_{\rm sim}=T_d$ means that the two simultaneous attacks compromise exactly the same users and therefore disclose exactly the same edges. We compare sets of targets, so their order within the set does not matter.
+
+The theorem makes a stronger statement: both sets equal the highest-weight vertices $T_w=\{1,\dots,k\}$. Graph randomness can cause $T_d$ to differ from $T_w$ even before noise is added. To distinguish this effect from the effect of DP noise, Figure~\ref{fig:cl-recovery} reports three frequencies: true degrees recover the weight targets ($T_d=T_w$), noisy and true degrees agree ($S_{\rm sim}=T_d$), and both recover the weight targets ($S_{\rm sim}=T_d=T_w$). We call the last event \emph{complete recovery}. For recovery of the weight targets, we require every vertex in $T_w$ to have a strictly larger true degree than every vertex outside it; a boundary tie counts as a failure. For agreement between noisy and true selection, we break true-degree ties at random. Shaded bands show $95\%$ Wilson confidence intervals for the frequencies.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/chung_lu_recovery.pdf}
+\Description{Four panels show simultaneous top-k recovery frequencies: (a) gamma 2.3 varying graph size at k=5, (b) gamma 2.3 varying k at n=100000, (c) gamma 2.7 varying graph size at k=5, and (d) gamma 2.7 varying k at n=100000. Curves distinguish recovery of the highest-weight vertices by true degrees, selection of the same targets by degrees published from DP and by true degrees, and joint recovery of the highest-weight vertices. Shaded bands show 95 percent Wilson intervals.}
+\caption{Top-$k$ recovery on Chung--Lu graphs with $c=1$ and $b=10$: (a, b) $\gamma=2.3$; (c, d) $\gamma=2.7$. Left panels vary $n$ at $k=5$; right panels show the tested budgets up to $k=20$ at $n=10^5$.}\label{fig:cl-recovery}
+\end{figure}
+
+\paragraph{Larger graphs.} At the fixed compromise budget $k=5$, complete recovery becomes more frequent as $n$ increases (Figure~\ref{fig:cl-recovery}(a, c)). For $\gamma=2.3$, its frequency rises from $4\%$ at $n=10^3$ to $93\%$ at $n=10^4$, reaching $100\%$ at every tested size $n\ge10^5$. For $\gamma=2.7$, complete recovery occurs in none of the trials at $n=10^3$ or $3\times10^3$, but reaches $86\%$ at $n=10^5$ and $99\%$ at $n=10^6$. These observations are consistent with the theorem's prediction that recovery becomes likely when $k$ is much smaller than $n$.
+
+\paragraph{More compromises.} At the fixed graph size $n=10^5$, exact recovery becomes harder as $k$ increases (Figure~\ref{fig:cl-recovery}(b, d)). Complete recovery holds in all trials at every tested $k\le5$ for $\gamma=2.3$ and every tested $k\le3$ for $\gamma=2.7$. At $k=10$, its frequency is $94\%$ for $\gamma=2.3$ and $42\%$ for $\gamma=2.7$. This trend is also consistent with the prediction of Theorem~\ref{th:chung-lu}: recovery is likely when $k$ is sufficiently small relative to $n$, as specified by condition~\eqref{eq:clregime}.
+
+Agreement between noisy and true selection can remain frequent even when complete recovery fails. For $\gamma=2.3$ and $k=20$, noisy and true degrees select the same users in $90\%$ of trials, although true degrees recover $T_w$ in only $68\%$. Thus, failure to recover the model's highest-weight vertices need not imply a loss from DP noise: whenever $S_{\rm sim}=T_d$, the noisy-degree attack still reveals exactly the same edges as true-degree selection.
+
+\paragraph{More skewed degrees.} Recall that $\gamma=2.3$ gives a more skewed degree distribution than $\gamma=2.7$, with a heavier tail and greater differences in connectivity between users. At every tested combination of $n$ and $k$, complete recovery is at least as frequent for $\gamma=2.3$ as for $\gamma=2.7$. This is consistent with the larger gaps between the highest weights when $\gamma$ is smaller, which help the selected targets withstand both graph randomness and DP noise. It also agrees with condition~\eqref{eq:clregime}, which allows $k$ to grow faster with $n$ for smaller $\gamma$.
+
+\section{Compromise Attacks with Prior Knowledge}\label{sec:bayes}
+This section provides a general framework for using prior knowledge and noisy degrees to select users to compromise. Section~\ref{sec:prior-knowledge} explains how the attacker represents prior knowledge and combines it with noisy degrees and compromised users' connections. Section~\ref{sec:signal} gives an example in which noisy degrees improve target selection. Section~\ref{sec:prior-selection} presents the attack, which uses this knowledge to choose each next target, and Section~\ref{sec:prior-guarantees} bounds the resulting disclosure. Sections~\ref{sec:bayes-exp} and~\ref{sec:bayes-snap} then specify concrete prior distributions over edges and degrees, respectively, and demonstrate their use on real networks.
+
+\subsection{Prior knowledge}\label{sec:prior-knowledge}
+\paragraph{Representing prior knowledge.} The attacks of Section~\ref{sec:degree} use only noisy degrees. An attacker may also have information from public profiles, community memberships, or earlier breaches. We represent its initial knowledge by a \emph{prior distribution} $\pi$ over simple graphs on $V$: $\pi(g)$ is the probability it assigns to graph $g$ before observing the release and the subsequent compromises. For now, we take this distribution as given.
+
+\paragraph{Updating beliefs.} The attacker updates the prior using both the noisy degrees and the exact connections revealed by compromises. Recall that $Y=(Y_v)_{v\in V}$ is the vector of random noisy-degree reports, where $Y_v=d_v+\eta_v$ and $\eta_v\sim\Lap(b)$ as in~\eqref{eq:lap}. We write $y=(y_v)_{v\in V}$ for its observed value, so the attacker conditions on $Y=y$. Write $d_v(g)$ and $\mathbf{a}_v(g)$ for the degree and adjacency list of $v$ in a candidate graph $g$. A graph $g$ is \emph{consistent} with $H$ if $\mathbf{a}_v(g)=\mathbf{a}_v$ for every $(v,\mathbf{a}_v)\in H$; it must agree with every connection and nonconnection already observed. Bayes' rule gives the updated distribution, or \emph{posterior}, after $t$ compromises:
+\begin{equation}\label{eq:posterior}
+ \pi_t(g)\propto \pi(g)\ind\{g\text{ is consistent with }H_t\}
+ \exp\!\left(-\frac1b\sum_{v\in V}|y_v-d_v(g)|\right).
+\end{equation}
+The indicator removes graphs contradicted by the compromises. The exponential factor is the likelihood of the noisy degrees under the independent Laplace mechanism~\eqref{eq:lap}: candidate graphs whose degrees are closer to the reports receive greater weight from this factor. The proportionality sign means that these weights are normalized to sum to one.
+
+\subsection{Why do noisy degrees help?}\label{sec:signal}
+In this subsection, we illustrate why releasing noisy degrees helps the attacker identify which users to compromise. Consider two users $h_1$ and $h_2$, each with its own set of $m$ potential neighbors, and let $G_i$ be the star in which $h_i$ is connected to its $m$ neighbors and no other edges exist (Figure~\ref{fig:signal}). Suppose that the prior assigns $\pi(G_1)=\pi(G_2)=1/2$. Without a noisy degree release, the attacker has no reason to prefer $h_1$ or $h_2$, so it can only guess, and it compromises the center with probability $1/2$. The expected number of disclosed edges is then $m/2$. With a noisy degree release, the attacker identifies the center of the star with high probability when $m$ is large compared with the noise scale $b$, because the noisy degree of the center has mean $m$, whereas that of the other user has mean $0$. This increases the expected number of disclosed edges to nearly $m$. We show this in detail in Proposition~\ref{prop:signal} in Appendix~\ref{app:signal}.
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  hub/.style={circle,draw,fill=black!75,inner sep=1.8pt},
+  leaf/.style={circle,draw,fill=white,inner sep=1.3pt},
+  edge/.style={line width=0.6pt},
+  lbl/.style={font=\scriptsize,align=center}]
+\foreach \x/\act/\cap in {0/1/{(a) $G_1$: star at $h_1$}, 4.1/2/{(b) $G_2$: star at $h_2$}} {
+ \begin{scope}[xshift=\x cm]
+  \draw[rounded corners=3pt,black!35] (-0.85,-0.95) rectangle (2.65,1.45);
+  \node[hub] (h1) at (0,0) {};
+  \node[hub] (h2) at (1.8,0) {};
+  \foreach \i/\dx in {1/-0.54,2/-0.18,3/0.18,4/0.54} {
+   \node[leaf] (a\i) at (\dx,1.0) {};
+   \node[leaf] (b\i) at (1.8+\dx,1.0) {};
+  }
+  \node[font=\scriptsize] at (0,1.27) {$L_1$};
+  \node[font=\scriptsize] at (1.8,1.27) {$L_2$};
+  \ifnum\act=1
+   \foreach \i in {1,...,4} {\draw[edge] (h1) -- (a\i);}
+   \node[lbl,below=1pt of h1] {$h_1$\\$d_{h_1}=m$};
+   \node[lbl,below=1pt of h2] {$h_2$\\$d_{h_2}=0$};
+  \else
+   \foreach \i in {1,...,4} {\draw[edge] (h2) -- (b\i);}
+   \node[lbl,below=1pt of h1] {$h_1$\\$d_{h_1}=0$};
+   \node[lbl,below=1pt of h2] {$h_2$\\$d_{h_2}=m$};
+  \fi
+  \node[font=\scriptsize] at (0.9,-1.2) {\cap};
+ \end{scope}
+}
+\end{tikzpicture}
+\Description{Two graphs on the same vertex set, each drawn in its own frame. Each contains two candidate hubs h1 and h2 with their own sets of four leaves, L1 and L2. In the left graph only h1 is joined to its leaves; in the right graph only h2 is joined to its leaves. The labels show that the active hub has degree m and the other hub has degree zero.}
+\caption{The two candidate graphs in Section~\ref{sec:signal}, where releasing noisy degrees significantly helps attackers (drawn with $m=4$).}\label{fig:signal}
+\end{figure}
+
+\subsection{Attacks using prior knowledge}\label{sec:prior-selection}
+\paragraph{Choosing the next target.} The attacker scores each remaining user by the expected number of new edges that compromising that user would reveal. Let $\cF_t$ denote all information available after $t$ compromises, namely the noisy degrees $Y$ and the history $H_t$. For a remaining user $v\notin S_t$, the score at round $t$ is
+\begin{equation}\label{eq:postmarg}
+ \mu_t(v)=\EE[\Delta_G(v\mid S_t)\mid Y,H_t]
+ =\sum_{u\notin S_t\cup\{v\}}\PP(A_{uv}=1\mid Y,H_t).
+\end{equation}
+Equivalently, $\mu_t(v)=\EE[\Delta_G(v\mid S_t)\mid\cF_t]$.
+The sum counts each still-unknown connection with its posterior probability. Our Bayesian target-selection method, \emph{posterior greedy} (Algorithm~\ref{alg:bayes}), compromises the user with the largest score, observes that user's adjacency list, and updates the posterior before selecting the next target. This rule maximizes the next step's expected disclosure; it need not maximize the total disclosure after all $k$ compromises.
+
+\begin{algorithm}[t]
+\caption{Bayesian target selection}\label{alg:bayes}
+\begin{algorithmic}[1]
+\Require Observed noisy degrees $y=(y_v)_{v\in V}$, noise scale $b$, graph prior $\pi$, budget $k$
+\State $S_0\gets\emptyset$; $H_0\gets\emptyset$
+\For{$t=0,\dots,k-1$}
+ \State Compute or estimate (Algorithm~\ref{alg:gibbs}) the scores $\mu_t(v)$ in~\eqref{eq:postmarg}, conditioning on $Y=y$ and the current history $H_t$ through~\eqref{eq:posterior}, for all $v\notin S_t$
+ \State $v_{t+1}\gets\arg\max_{v\notin S_t}\mu_t(v)$
+ \State Compromise $v_{t+1}$ and observe its adjacency list $\mathbf{a}_{v_{t+1}}$
+ \State $H_{t+1}\gets H_t\cup\{(v_{t+1},\mathbf{a}_{v_{t+1}})\}$; $S_{t+1}\gets S_t\cup\{v_{t+1}\}$
+\EndFor
+\State \Return $S_k$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Estimating the scores.} Algorithm~\ref{alg:bayes} needs a score for each remaining user before choosing the next target. Algorithm~\ref{alg:gibbs} supplies these scores by generating candidate graphs and averaging how many new edges each user would reveal in them. It uses Gibbs sampling~\cite{geman1984,gelfand1990} to approximate the posterior without enumerating every possible graph. For this sampler, the prior treats edges as independent; the general target-selection framework does not require this assumption.
+
+\emph{First, initialize a candidate graph.} Algorithm~\ref{alg:gibbs} creates an empty graph on all users, then adds every edge revealed by the compromises recorded in $H_t$. Pairs known to have no edge remain absent. Unknown pairs also start without an edge, but the sampling loop can change them; the observed edges and nonedges remain fixed.
+
+\emph{Next, update the unknown pairs.} Let $U=V\setminus S_t$ be the users whose adjacency lists have not been observed. The unknown pairs are exactly the pairs of distinct users in $U$. The inner loop visits each such pair once per sweep, including pairs currently connected in the candidate graph. It first removes edge $\{u,v\}$ if present, then records the resulting degrees as $d_u^{(0)}$ and $d_v^{(0)}$. It next decides whether to add the edge back. Adding it increases both degrees by one. The algorithm combines the prior probability $q_{uv}$ with how well the absent and present cases match the observed reports $y_u$ and $y_v$:
+\begin{multline}\label{eq:gibbs}
+ \ell_{uv}=\log\frac{q_{uv}}{1-q_{uv}}-\frac1b\Bigl[|y_u-d_u^{(0)}-1|-|y_u-d_u^{(0)}|\\
+ +|y_v-d_v^{(0)}-1|-|y_v-d_v^{(0)}|\Bigr].
+\end{multline}
+The algorithm then adds the edge with probability $1/(1+e^{-\ell_{uv}})$; otherwise, the edge remains absent. Since $\ell_{uv}$ is the logarithm of the ratio between the posterior probabilities of the present and absent cases, this is exactly the posterior probability that $\{u,v\}$ is an edge given the noisy degrees and all other pairs, as Gibbs sampling requires. The first term in~\eqref{eq:gibbs} favors edges with larger prior probability. The bracket favors whichever choice better matches the two noisy degree reports. Only the current pair changes during this update; pairs incident to an observed user remain fixed throughout sampling.
+
+\emph{Then, retain candidate graphs.} One complete pass over the unknown pairs is a \emph{sweep}. The outer loop runs $B+M$ sweeps. It discards the first $B$ as a \emph{burn-in} period to reduce dependence on the starting graph, then saves one graph after each of the remaining $M$ sweeps. These saved graphs approximate samples from the posterior. Section~\ref{sec:exp} uses $B=80$ and $M=120$.
+
+\emph{Finally, average the new edges.} For each remaining user $v\in U$, the last step counts its neighbors in $U\setminus\{v\}$ in each saved graph. This count is $\Delta_{g^{(j)}}(v\mid S_t)$ from~\eqref{eq:marginal}: the number of new edges that compromising $v$ would reveal if the true graph were the saved graph $g^{(j)}$. Averaging the $M$ counts gives $\hat\mu_t(v)$, the estimated number of new edges that compromising $v$ would reveal. Connections to users outside $U$ are excluded because they are already known.
+
+\paragraph{Computational cost.} Algorithm~\ref{alg:gibbs} keeps the degree of every user in $g$ up to date, so each update of a pair, including the computation of $\ell_{uv}$ in~\eqref{eq:gibbs}, takes constant time. Each sweep visits fewer than $n^2/2$ unknown pairs, and saving a graph and counting the neighbors of every user in $U$ take $O(n^2)$ time per saved graph. Algorithm~\ref{alg:gibbs} therefore runs in $O((B+M)n^2)$ time. Algorithm~\ref{alg:bayes} calls it once per compromise, so it runs in $O(k(B+M)n^2)$ time.
+\begin{algorithm}[t]
+\caption{Gibbs estimate of the posterior scores}\label{alg:gibbs}
+\begin{algorithmic}[1]
+\Require Noisy degrees $y$, noise scale $b$, edge priors $q_{uv}\in(0,1)$, history $H_t$, burn-in $B\ge0$, samples $M\ge1$
+\State $U\gets V\setminus S_t$; $g\gets$ the graph on $V$ with exactly the edges recorded in $H_t$
+\For{$s=1,\dots,B+M$}
+ \For{each pair $u<v$ in $U$, in a fixed order}
+  \State Remove $\{u,v\}$ from $g$; compute $\ell_{uv}$ by~\eqref{eq:gibbs}, with $d_u^{(0)},d_v^{(0)}$ the degrees in $g$
+  \State Add $\{u,v\}$ to $g$ with probability $1/(1+e^{-\ell_{uv}})$
+ \EndFor
+ \State \textbf{if} $s>B$ \textbf{then} save a copy of $g$ as $g^{(s-B)}$
+\EndFor
+\State \Return $\hat\mu_t(v)=\frac1M\sum_{j=1}^{M}\Delta_{g^{(j)}}(v\mid S_t)$ for all $v\in U$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Performance guarantees}\label{sec:prior-guarantees}
+The scores in~\eqref{eq:postmarg} are expected gains, whereas an actual compromise reveals a fixed number of edges in the realized graph. The following theorem bounds the loss from this uncertainty, measured by the sum $\mathsf V_t$ of the posterior variances of the remaining users' gains.
+\begin{theorem}[Posterior-uncertainty bound]\label{th:posterior}
+Let $S_k$ be selected by posterior greedy using the correctly specified posterior~\eqref{eq:posterior}, where each round maximizes estimates $\hat\mu_t(v)$ with $|\hat\mu_t(v)-\mu_t(v)|\le\tau$ for all $t$ and $v$. Let $\mathsf V_t=\sum_{v\notin S_t}\operatorname{Var}(\Delta_G(v\mid S_t)\mid\cF_t)$, and suppose that $\EE[\sqrt{\mathsf V_t}]\le\sigma$ for every $t$. Then
+\begin{equation}\label{eq:variance}
+ \EE[f_G(S_k)]\ge\Bigl(1-\frac1e\Bigr)\EE[\OPT_G]-2k(\sigma+\tau).
+\end{equation}
+\end{theorem}
+The proof of Theorem~\ref{th:posterior} is given in Appendix~\ref{app:posterior}.
+Bound~\eqref{eq:variance} separates two sources of loss: $\sigma$ bounds the remaining posterior uncertainty, and $\tau$ bounds the error in estimating the selection scores. When $k\ll n$, as we assume throughout, and both $\sigma$ and $\tau$ are small, the loss $2k(\sigma+\tau)$ is small compared with $\OPT_G$. The attack then discloses nearly as many edges as the sequential attack using true degrees, which achieves at least $(1-1/e)\OPT_G$ by Theorem~\ref{th:degree} without noise. The additive term has a similar form to that in~\eqref{eq:seq}, although the present bound is in expectation under the prior, whereas Theorem~\ref{th:degree} holds with high probability for each fixed graph.
+
+\section{Attacks with an Edge-Level Prior}\label{sec:bayes-exp}\label{sec:exp}
+We apply the Bayesian target-selection framework of Section~\ref{sec:bayes} to subgraphs from nine SNAP networks to evaluate how noisy degrees improve compromise attacks using a prior based on mutual public neighbors.
+
+\subsection{Public information and the edge-level prior}
+\paragraph{Initially known neighborhoods.} A user is \emph{public} if the attacker knows its adjacency list before the attack, for example from a public profile or an earlier breach. Let $P\subset V$ be a uniformly random public set, with public fraction $\rho=|P|/n$. Its neighborhoods reveal every edge and nonedge incident to $P$. The attacker observes one noisy-degree release and can compromise $k$ additional users outside $P$; each compromise reveals that user's adjacency list, as in Section~\ref{sec:attack-model}.
+
+\paragraph{Disclosure beyond public information.} As in Section~\ref{sec:attack-model}, let $S_t=\{v_1,\dots,v_t\}$ be the users compromised during the attack. We count the edges disclosed by $P\cup S_t$ but not by $P$, namely $f_G(P\cup S_t)-f_G(P)$. To apply Section~\ref{sec:bayes}, we initialize $H_0=\{(w,\mathbf{a}_w):w\in P\}$ and use $P\cup S_t$ as the observed set in Algorithms~\ref{alg:bayes} and~\ref{alg:gibbs}. For a remaining user $v\notin P\cup S_t$, write $c_v=\sum_{w\in P}A_{vw}$ and $r_t(v)=\sum_{i=1}^{t}A_{v_iv}$. Its true gain is $\Delta_G(v\mid P\cup S_t)=d_v-c_v-r_t(v)$, and its posterior score is $\mu_t(v)=\EE[d_v\mid Y,H_t]-c_v-r_t(v)$.
+This is the same coverage objective and posterior-greedy rule as before, with the initially known links excluded.
+
+\paragraph{Mutual public neighbors.} Public neighborhoods reveal which non-public users have common public neighbors. For $u,v\notin P$, let $m_{uv}=\sum_{w\in P}A_{uw}A_{vw}$ count these mutual public neighbors. We learn how often such pairs are adjacent in separate training graphs and use the resulting probabilities in the independent-edge working prior
+\begin{equation}\label{eq:edgeprior}
+ \pi(g)=\prod_{\{u,v\}\subseteq V\setminus P}q_{uv}^{A_{uv}(g)}(1-q_{uv})^{1-A_{uv}(g)},\qquad q_{uv}=\hat q(m_{uv}),
+\end{equation}
+with the public adjacency lists fixed. Recall that $\pi(g)$ is the prior probability of a candidate graph $g$, and $A_{uv}(g)$ equals $1$ if $\{u,v\}$ is an edge in $g$ and $0$ otherwise. Here $q_{uv}$ is the prior probability of that edge, obtained from the learned function $\hat q$ at the mutual-public-neighbor count $m_{uv}$. We fit $\hat q$ separately for each network using only its training graphs. For each $m$, let $N_m$ count the non-public pairs with $m$ mutual public neighbors across those graphs, and let $E_m$ count the pairs among them that are edges. We smooth their observed edge frequency toward the pooled density $\bar q$:
+\begin{equation}\label{eq:qhat}
+ \hat q(m)=\frac{E_m+s\,\bar q}{N_m+s},\qquad\bar q=\frac{1+\sum_mE_m}{2+\sum_mN_m},\qquad s=20.
+\end{equation}
+Treating the fitted $\bar q$ as fixed, this is the beta--binomial posterior mean~\cite{coram2007} with prior parameters $s\bar q$ and $s(1-\bar q)$. The choice $s=20$ supplies $20$ pseudo-pairs and gives $\hat q(m)=\bar q$ when no training pair has that count. We clip $\hat q$ to $[0.005,0.995]$ to keep the Gibbs log-odds finite. On a test graph, computing $m_{uv}$ requires only the public neighborhoods; no hidden test edge is used to fit or evaluate the prior.
+
+\paragraph{Combining the prior with the release.} We substitute~\eqref{eq:edgeprior} into the posterior~\eqref{eq:posterior} and use Algorithm~\ref{alg:bayes} to choose each next target. Although edges are independent under the prior, the noisy-degree likelihood couples edges sharing an endpoint. Algorithm~\ref{alg:gibbs} estimates the resulting posterior scores.
+
+\subsection{Evaluation protocol}
+\paragraph{Training and test graphs.} Given the computational cost of our Gibbs implementation discussed in Section~\ref{sec:prior-selection}, we use small subgraphs to evaluate the potential of compromise attacks that combine prior information with DP-protected noisy degrees. This choice sets the scale of our experiments; attackers may use other inference algorithms and are not restricted to our implementation or to small graphs. For each network, we randomly partition its vertices into training and test pools of approximately equal size. We sample $30$ induced training graphs of $60$ vertices from the training pool and $10$ induced test graphs of the same size from the test pool. The attacker uses the training graphs to fit its prior and attacks only the test graphs.
+
+Each sample starts at a uniformly chosen eligible vertex in a component containing at least $60$ eligible vertices and follows breadth-first search with randomized neighbor order until $60$ vertices have been collected. Each training and test graph has $15$ uniformly selected public vertices, so $\rho=25\%$. All degrees, releases, and disclosure counts refer to the induced graph. This breadth-first sampling~\cite{gjoka2010,kurant2011} favors connected local neighborhoods.
+
+\paragraph{Comparison policies.} We report five policies, all making $k=8$ sequential compromises and using the same initially public neighborhoods:
+\begin{itemize}
+\item \emph{Random attacks} choose uniformly from the remaining non-public users.
+\item \emph{Attacks using true degrees} apply Algorithm~\ref{alg:degree} with score $d_v-c_v-r_t(v)$. This greedy policy provides an informed benchmark, not the optimal coverage.
+\item \emph{Attacks using degrees published from DP} apply Algorithm~\ref{alg:degree} with score $Y_v-c_v-r_t(v)$.
+\item \emph{Attacks using only prior information} apply Algorithm~\ref{alg:bayes} with the learned prior and observed neighborhoods, omitting the noisy-degree likelihood. Their score is exactly $\sum_{u\notin P\cup S_t\cup\{v\}}q_{uv}$, because conditioning on revealed pairs leaves the other pairs independent under this prior.
+\item \emph{Attacks using prior information and DP degrees} apply Algorithm~\ref{alg:bayes} with Gibbs estimates of the posterior scores, combining the same prior with noisy degrees and observed neighborhoods.
+\end{itemize}
+
+\paragraph{Privacy budgets and releases.} Throughout this section, $\varepsilon$ is the \emph{graph-edge} budget of the complete release. We use $\varepsilon\in\{0.1,0.2,\dots,1\}$ and $b=2/\varepsilon$, so each user's report is $\varepsilon/2$-edge-LDP by Theorem~\ref{th:privacy}. In particular, $\varepsilon=0.2$ gives the scale $b=10$ used in Sections~\ref{sec:degree-exp} and~\ref{sec:cl-exp}. Each of the $10$ test graphs per network receives five independent releases at each budget, with its public set fixed.
+
+We report the mean number of disclosed edges, excluding those disclosed by $P$, and percentages of true-degree disclosure. For the percentages in Figure~\ref{fig:edge}, we first average disclosure over the five releases of each test graph, divide by that graph's true-degree benchmark, and then average the percentages equally over test graphs.
+
+\subsection{Results}
+\input{results/edge_gibbs_eps_full/table_by_network.tex}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/edge_results.pdf}
+\Description{Two side-by-side line charts of disclosure as a percentage of the true-degree benchmark. Panel (a) plots all nine networks against the privacy budget epsilon from 0.1 to 1 in steps of 0.1. Attacks using only prior information are flat at 70.8 percent and random attacks stay near 42 to 43 percent. Attacks using degrees published from DP rise from 50.7 to 85.2 percent and attacks using prior information and DP degrees from 70.3 to 85.3 percent. Attacks using prior information and DP degrees nearly coincide with attacks using only prior information at epsilon 0.1 and rise above them as epsilon grows; they stay above attacks using degrees published from DP at every budget, with a lead that shrinks from 19.6 points at epsilon 0.1 to 0.1 points at epsilon 1. Panel (b) plots Facebook at epsilon 0.5 against the number of vertices per test graph, from 25 to 150 in steps of 25. Attacks using prior information and DP degrees stay between 90 and 94 percent and lie above both attacks using degrees published from DP (86 to 92 percent) and attacks using only prior information (86 to 90 percent) at every size.}
+\caption{Edge-level disclosure as a percentage of attacks using true degrees on the same test graph. (a) Against the privacy budget, averaged equally over the 90 test graphs of Table~\ref{tab:edge-snap} (10 from each of the nine networks). (b) On Facebook at $\varepsilon=0.5$, against the number $n$ of vertices per test graph, averaged over $10$ test graphs per size.}\label{fig:edge}
+\end{figure}
+
+\paragraph{Does the release improve an attack with prior knowledge?} Table~\ref{tab:edge-snap} reports the results at $\varepsilon=0.5$. Adding noisy degrees increases mean disclosure over attacks using only prior information on all nine networks, with gains from $1.8$ edges on ca-HepTh to $8.5$ on Facebook. On Facebook, the mean rises from $98.0$ to $106.5$ edges, with a $95\%$ confidence interval of $[2.8,14.2]$ for the gain. Thus the release improves the mean in every network at this budget, while the evidence for a positive gain varies across networks.
+
+\paragraph{When does the release add useful information?} Figure~\ref{fig:edge}(a) varies the graph-edge budget. At $\varepsilon=0.1$, attacks using prior information and DP degrees reach $70.3\%$ of true-degree disclosure, compared with $70.8\%$ for attacks using only prior information. Here the release gives little observed benefit to the implemented attacks using prior information and DP degrees. This is due to the fact that the degree information is too noisy compared to the graph size. For $\varepsilon\le0.3$, the noise standard deviation $\sqrt2\,b$ is at least $9.4$, while the average number of unknown neighbors per non-public user ranges from $1.4$ to $8.8$ across networks. This is consistent with the signal-to-noise explanation in Section~\ref{sec:signal}: a release can guide target selection when it distinguishes valuable users, but a heavily noised release need not improve selection appreciably in every graph.
+
+From $\varepsilon=0.4$ onward, attacks using prior information and DP degrees have higher mean disclosure than attacks using only prior information on every network. Averaged over test graphs, attacks using prior information and DP degrees reach $85.3\%$ of true-degree disclosure at $\varepsilon=1$, while attacks using only prior information remain at $70.8\%$.
+
+\paragraph{Effect of test-graph size.} Figure~\ref{fig:edge}(b) repeats the comparison on Facebook at $\varepsilon=0.5$ for $n=25,50,\dots,150$. For each size, we sample $30$ training graphs and $10$ test graphs, choose $\lfloor n/4\rfloor$ public users per graph, and use five releases and $k=8$ compromises per test graph. Attacks using prior information and DP degrees have higher mean disclosure than both attacks using only prior information and attacks using degrees published from DP at every tested size. Their gain over attacks using only prior information is $1.0$ edge at $n=25$ and $13.0$ edges at $n=150$, with a $95\%$ confidence interval of $[5.7,20.4]$ at the latter size. This experiment shows that the DP release helps the attack at every tested network size, and the gain grows as the network becomes larger. We therefore expect the same benefit on networks that are not sampled, although our experiments use only sampled networks. We omit random attacks from Figure~\ref{fig:edge}(b) because their disclosure is much smaller than that of the other policies; including them would compress the vertical axis and obscure the differences between the other algorithms.
+
+\section{Attacks with a Degree-Level Prior}\label{sec:bayes-snap}
+Section~\ref{sec:bayes-exp} shows that noisy degrees improve an attack that already has prior knowledge, but Gibbs sampling restricts our experiments to small subgraphs. We now replace the edge-level prior with a prior on degrees. Each non-public user's degree is then estimated separately without Gibbs sampling, so the attack runs on the full networks.
+
+\subsection{Public information and the degree-level prior}
+\paragraph{Initially known neighborhoods.} As in Section~\ref{sec:bayes-exp}, the attacker knows the adjacency lists of a uniformly random public set $P$, with public fraction $\rho=|P|/n$, observes one noisy-degree release, and can compromise $k$ additional users outside $P$. We use the same disclosure measure $f_G(P\cup S_t)-f_G(P)$ as in Section~\ref{sec:bayes-exp}. For a non-public user $v$, $c_v$ is its number of public neighbors and $r_t(v)$ its number of neighbors among the first $t$ compromised users.
+
+\paragraph{Degree prior from public users.} The degrees $d_w$, $w\in P$, are a sample of the network's degree distribution. We use their empirical distribution as the prior, mixed with a small tail component:
+\begin{equation}\label{eq:degprior}
+ \hat p(d)=0.95\,\frac{|\{w\in P:d_w=d\}|}{|P|}+0.05\,\frac{1/(d+1)}{\sum_{j=0}^{n-1}1/(j+1)}
+\end{equation}
+for $d=0,\dots,n-1$. The tail component gives positive probability to degrees absent from the public sample, including degrees larger than its observed maximum. Unlike the edge-level prior, this prior needs no training graphs: we fit it to the public users of each trial and keep it fixed throughout the attack.
+
+\paragraph{Combining the prior with the release.} Since $P$ is chosen uniformly at random and $v\notin P$, if $v$ has degree $d_v=d$, each of its $d$ neighbors is public with probability $\rho'=|P|/(n-1)$, so $c_v$ has mean $d\rho'$. We use the binomial approximation $\Pr[c_v\mid d_v=d]\approx\mathrm{Bin}(c_v\mid d,\rho')$, where $\mathrm{Bin}(c_v\mid d,\rho')=\binom{d}{c_v}(\rho')^{c_v}(1-\rho')^{d-c_v}$. After $t$ compromises, the attacker also knows that $d\ge c_v+r_t(v)$. Combining these observations with the noisy degree $y_v$ gives the working posterior
+\begin{multline}\label{eq:degpost}
+ \widetilde p_t(d_v=d\mid c_v,y_v)\propto\hat p(d)\,\mathrm{Bin}(c_v\mid d,\rho')\\
+ \times e^{-|y_v-d|/b}\,\ind\{d\ge c_v+r_t(v)\}.
+\end{multline}
+Here $\widetilde p_t(d_v=d\mid c_v,y_v)$ is our estimate of the probability that the degree of $v$ is $d$, given $c_v$, the number of neighbors of $v$ in $P$, and $y_v$, the degree of $v$ published from DP. The binomial factor incorporates the public neighbors, and the Laplace factor incorporates the DP release. Each user's degree is estimated independently; each compromise updates $r_t(v)$ and hence the lower bound on the degree.
+
+\subsection{Evaluation protocol}
+\paragraph{Networks and public users.} We attack the full versions of the nine SNAP networks of Section~\ref{sec:degree-exp}, with $5\%$ public users and $k=50$ compromises. Each network has $10$ trials, each with a fresh public set and DP release.
+
+\paragraph{Comparison policies.} We compare the same five policies as in Section~\ref{sec:bayes-exp}, using the same public information. Random attacks, attacks using true degrees, and attacks using degrees published from DP are unchanged. The two prior-based policies use the degree posterior~\eqref{eq:degpost} in place of the edge-level posterior:
+\begin{itemize}
+\item \emph{Attacks using only prior information} use the mean of~\eqref{eq:degpost} without the Laplace factor, minus $c_v+r_t(v)$.
+\item \emph{Attacks using prior information and DP degrees} use the mean of~\eqref{eq:degpost} minus $c_v+r_t(v)$.
+\end{itemize}
+Because these scores are cheap to compute, we evaluate both attack modes of Section~\ref{sec:degree}. In simultaneous mode, each score-based policy selects the $k$ users with the largest initial scores. In sequential mode, it selects one user at a time and updates the scores after each compromise.
+
+\paragraph{Privacy budgets and releases.} As in Section~\ref{sec:bayes-exp}, $\varepsilon$ is the graph-edge budget of the complete release and $b=2/\varepsilon$. Table~\ref{tab:bayes-snap} uses $\varepsilon=0.2$, which gives the scale $b=10$ used in Sections~\ref{sec:degree-exp} and~\ref{sec:cl-exp}. Figure~\ref{fig:degree-epsilon-grqc} varies $\varepsilon\in\{0.1,0.2,\dots,1\}$ on ca-GrQc, reusing the same public sets and rescaling the same Laplace noise draws. All policies share each release.
+
+Table~\ref{tab:bayes-snap} reports the mean number of disclosed edges, excluding those disclosed by $P$. Figure~\ref{fig:degree-epsilon-grqc} reports mean disclosure as a percentage of the disclosure of attacks using true degrees in the same attack mode.
+
+\subsection{Results}
+\begin{table*}[t]
+\caption{Degree-level attacks on the full networks at graph-edge $\varepsilon=0.2$ ($b=10$), with $5\%$ public vertices and $k=50$. All attack columns report the mean number of disclosed edges over $10$ trials, excluding those disclosed by public users.}\label{tab:bayes-snap}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{\hspace{1.5em}}rrrr@{\hspace{1.5em}}r@{}}
+\toprule
+& \multicolumn{4}{c}{Simultaneous attack} & \multicolumn{4}{c}{Sequential attack} &\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Dataset & \begin{tabular}[b]{@{}r@{}}Attacks using\\true degrees\end{tabular} & \begin{tabular}[b]{@{}r@{}}Attacks using\\degrees published\\from DP\end{tabular} & \begin{tabular}[b]{@{}r@{}}Attacks using\\only prior\\information\end{tabular} & \begin{tabular}[b]{@{}r@{}}Attacks using\\prior information\\and DP degrees\end{tabular} & \begin{tabular}[b]{@{}r@{}}Attacks using\\true degrees\end{tabular} & \begin{tabular}[b]{@{}r@{}}Attacks using\\degrees published\\from DP\end{tabular} & \begin{tabular}[b]{@{}r@{}}Attacks using\\only prior\\information\end{tabular} & \begin{tabular}[b]{@{}r@{}}Attacks using\\prior information\\and DP degrees\end{tabular} & \begin{tabular}[b]{@{}r@{}}Random\\attacks\end{tabular}\\
+\midrule
+ca-AstroPh & 12,824 & 12,751 & 11,450 & 12,753 & 12,862 & 12,746 & 11,389 & 12,746 & 1,008\\
+ca-CondMat & 5,425 & 4,972 & 4,439 & 5,228 & 5,434 & 4,903 & 4,355 & 5,172 & 379\\
+ca-GrQc & 1,616 & 1,383 & 1,312 & 1,704 & 2,028 & 1,168 & 1,296 & 1,640 & 270\\
+ca-HepTh & 1,968 & 836 & 1,146 & 1,498 & 1,982 & 797 & 1,116 & 1,445 & 271\\
+email-Enron & 31,366 & 31,353 & 30,568 & 31,352 & 31,378 & 31,352 & 30,531 & 31,355 & 500\\
+facebook combined & 11,799 & 11,600 & 10,332 & 11,599 & 11,840 & 11,624 & 10,269 & 11,626 & 1,960\\
+p2p-Gnutella04 & 2,441 & 1,170 & 1,234 & 1,778 & 2,442 & 1,149 & 1,317 & 1,775 & 344\\
+soc-Epinions1 & 43,656 & 43,631 & 42,660 & 43,630 & 43,658 & 43,638 & 42,639 & 43,637 & 486\\
+wiki-Vote & 19,822 & 19,773 & 18,740 & 19,768 & 19,833 & 19,779 & 18,669 & 19,780 & 1,434\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/degree_epsilon_grqc.pdf}
+\Description{Two side-by-side line charts for degree-prior attacks on the full ca-GrQc network, showing simultaneous and sequential disclosure as the graph-edge privacy budget increases from 0.1 to 1. Attacks using prior information and DP degrees exceed both attacks using degrees published from DP and attacks using only prior information at small budgets and approach attacks using degrees published from DP at larger budgets. Results for attacks using only prior information and for random attacks are constant. Simultaneous disclosure can exceed the true-degree benchmark.}
+\caption{Degree-level disclosure on ca-GrQc as the graph-edge privacy budget varies, with $5\%$ public vertices and $k=50$.}\label{fig:degree-epsilon-grqc}
+\end{figure}
+
+\paragraph{Does the release improve an attack with prior knowledge?} Table~\ref{tab:bayes-snap} reports the results at $\varepsilon=0.2$. Adding the DP release to the prior increases disclosure on every network, and in all $90$ trials in each attack mode. On Facebook, mean simultaneous disclosure rises from $10{,}332$ edges with attacks using only prior information to $11{,}599$ edges with attacks using prior information and DP degrees.
+
+On ca-HepTh and p2p-Gnutella04, combining prior information with noisy degrees improves disclosure over either source alone. On ca-HepTh, simultaneous attacks using prior information and DP degrees reveal $1{,}498$ edges on average, compared with $1{,}146$ for attacks using only prior information and $836$ for attacks using degrees published from DP. On p2p-Gnutella04, the corresponding mean counts are $1{,}778$, $1{,}234$, and $1{,}170$ edges; the sequential results are similar. Noisy degrees help distinguish users with the same public-neighbor count, while the prior and public-neighbor counts can limit the influence of unusually large noisy reports. This complementary information offers an explanation for the gain over either source alone.
+
+\paragraph{When does the release add useful information?} Figure~\ref{fig:degree-epsilon-grqc} varies the graph-edge budget on ca-GrQc. In contrast with the small test graphs of Section~\ref{sec:bayes-exp}, the release already helps at $\varepsilon=0.1$. Sequential attacks using prior information and DP degrees reach $75.1\%$ of the true-degree benchmark, compared with $63.9\%$ for attacks using only prior information and $27.5\%$ for attacks using degrees published from DP; the simultaneous values are $100.2\%$, $81.2\%$, and $37.6\%$. These results show that, with prior information, a DP release can improve targeting even when the noise is large enough that using the release alone performs poorly.
+
+As the noise decreases, attacks using degrees published from DP catch up: at $\varepsilon=1$, they reach $98.6\%$ in sequential mode, compared with $98.5\%$ for attacks using prior information and DP degrees. This suggests that more accurate noisy degrees provide most of the information needed for target selection, leaving little additional benefit from the prior. Combining the two sources then yields nearly the same disclosure as using the DP release alone. Disclosure by attacks using only prior information stays constant because they do not use the release.
+
+\paragraph{Exceeding the benchmark.} On ca-GrQc, simultaneous attacks using prior information and DP degrees reveal $1{,}704$ edges on average at $\varepsilon=0.2$, exceeding the $1{,}616$ edges revealed by the true-degree benchmark. The benchmark compromises the $k$ users with the largest degrees, but an edge between two selected users counts toward both of their degrees yet is disclosed only once. Users with slightly smaller degrees but fewer shared edges can therefore disclose more, so the benchmark is an informed comparison rather than an upper bound on disclosure.
+
+\section{Conclusion}
+We show that the noisy degree released by many graph-LDP algorithms~\cite{imola2021,dhulipala2022,hillebrand2025} can guide an attacker who compromise accounts to disclose links, even though the release satisfies edge-LDP.
+With $k=50$ simultaneous compromises and $\varepsilon_{\rm user}=0.1$, such an attack discloses at least $91\%$ of the true-degree disclosure on seven of nine SNAP networks, and $98.4\%$ on Facebook.
+
+% We show that publishing noisy degrees, a common step in graph-LDP algorithms~\cite{imola2021,dhulipala2022,hillebrand2025}, substantially helps an attacker who compromises accounts to disclose links. An attack guided by noisy degrees discloses almost as many links as one guided by the true degrees: with $k=50$ simultaneous compromises and $\varepsilon_{\rm user}=0.1$, it reaches at least $91\%$ of the true-degree disclosure on seven of nine SNAP networks, and $98.4\%$ on Facebook.
+
+The attack becomes even stronger when the attacker also has prior knowledge of the network, such as the neighborhoods of public users. Averaged over networks, combining the noisy degrees with such a prior discloses at least as many links as either source alone, both on the full networks and on sampled test graphs at every privacy budget from $\varepsilon=0.4$ to $\varepsilon=1$. The release adds the most when the prior reveals little, as on p2p-Gnutella04, where attacks using only prior information barely beat random attacks, and when the DP noise is small compared with the degrees of the network, which grow with its size: on Facebook, the gain from the release grows from $1.0$ to $13.0$ edges as the test graphs grow from $25$ to $150$ vertices.
+
+In future work, we will consider the publication of other DP information, such as adjacency lists perturbed by randomized response~\cite{imola2021,zhu2023}, local clustering coefficients~\cite{ye2022lfgdpr}, and core numbers~\cite{dhulipala2022,henzinger2024}.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\section*{Open Science Statement}
+We publish all the source code at \textcolor{black}{[LINK]}.
+
+\appendix
+\section{Proof of Theorem~\ref{th:degree}}\label{app:degree}
+\begin{proof}
+We work on the event $\cG_\delta$, so $|Y_v-d_v|\le\beta$ for every $v$.
+
+\emph{Simultaneous attack.} Let $D(S)=\sum_{v\in S}d_v$. Each edge with an endpoint in $S$ contributes once or twice to $D(S)$, so $f_G(S)\le D(S)\le 2f_G(S)$ for every $S\subseteq V$.
+Let $T_d$ be a true-degree top-$k$ set, which maximizes $D$ over sets of size $k$. Since $S_{\rm sim}$ maximizes $\sum_{v\in S}Y_v$ over sets of size $k$,
+\[
+ D(S_{\rm sim})+k\beta\ \ge\sum_{v\in S_{\rm sim}}Y_v\ \ge\sum_{v\in T_d}Y_v\ \ge\ D(T_d)-k\beta.
+\]
+If $S^{\rm opt}$ attains $\OPT_G$, then $D(T_d)\ge D(S^{\rm opt})\ge f_G(S^{\rm opt})=\OPT_G$. Hence
+\[
+ f_G(S_{\rm sim})\ge\tfrac12D(S_{\rm sim})\ge\tfrac12D(T_d)-k\beta\ge\tfrac12\OPT_G-k\beta.
+\]
+
+\emph{Sequential attack.} After $S_t$ has been compromised, the score of each $v\notin S_t$ in Algorithm~\ref{alg:degree} is $z_v=Y_v-\sum_{u\in S_t}A_{uv}=\Delta_G(v\mid S_t)+\eta_v$.
+Let $v_{t+1}$ maximize $z_v$ and $v'$ maximize $\Delta_G(v\mid S_t)$ over $v\notin S_t$. Then
+\[
+ \Delta_G(v_{t+1}\mid S_t)\ge z_{v_{t+1}}-\beta\ge z_{v'}-\beta\ge\Delta_G(v'\mid S_t)-2\beta.
+\]
+By submodularity, $\OPT_G-f_G(S_t)\le k\,\Delta_G(v'\mid S_t)$. Therefore the residual $R_t=\OPT_G-f_G(S_t)$ satisfies $R_{t+1}=R_t-\Delta_G(v_{t+1}\mid S_t)\le(1-1/k)R_t+2\beta$.
+Unrolling from $R_0=\OPT_G$ gives
+\[
+ R_k\le\Bigl(1-\frac1k\Bigr)^k\OPT_G+2\beta\sum_{j=0}^{k-1}\Bigl(1-\frac1k\Bigr)^j\le\Bigl(1-\frac1k\Bigr)^k\OPT_G+2k\beta,
+\]
+which is~\eqref{eq:seq}.
+\end{proof}
+
+\section{Proof of Lemma~\ref{lem:gap}}\label{app:gap}
+\begin{proof}
+As for $\cG_\delta$ in Section~\ref{sec:degree}, a Laplace tail bound and a union bound give $\max_i|\eta_i|\le\beta$ with probability at least $1-\delta$. On this event, let $T$ be the set of indices of the $k$ largest values of $(x_i)$, which is unique because $x_{[k]}>x_{[k+1]}$. For $i\in T$ and $j\notin T$,
+\[
+ \tilde x_i\ge x_i-\beta\ge x_{[k]}-\beta>x_{[k+1]}+\beta\ge x_j+\beta\ge\tilde x_j.
+\]
+Thus every index in $T$ has a strictly larger perturbed value than every index outside $T$.
+\end{proof}
+
+\section{Proof of Theorem~\ref{th:chung-lu}}\label{app:chung-lu}
+We use the notation of Definition~\ref{def:chung-lu} and Theorem~\ref{th:chung-lu}.
+\begin{proof}
+Write $\mu_i=\EE[d_i]=\sum_{j\ne i}p_{ij}$. Since $0<\alpha<1$, we have $W=\Theta(n)$ and $w_1/W=o(1)$. For $i<j$, the common edge $\{i,j\}$ cancels in the difference, giving $\mu_i-\mu_j=\sum_{\ell\notin\{i,j\}}(p_{i\ell}-p_{j\ell})\ge0$. Thus the expected degrees have the same order as the weights.
+
+Let $B=\{\lfloor n/2\rfloor+1,\dots,n\}$. Its weights are bounded above and below by positive constants, and $\sum_{\ell\in B}w_\ell/W$ is bounded away from zero. All probabilities between $B$ and its complement are uncapped for sufficiently large $n$, since $w_1\max_{\ell\in B}w_\ell/W=o(1)$. By~\eqref{eq:clregime}, $k+1\le\lfloor n/2\rfloor$ eventually. Keeping only the nonnegative terms indexed by $B$ yields
+\begin{align*}
+ \mu_k-\mu_{k+1}
+ &\ge (w_k-w_{k+1})\frac{\sum_{\ell\in B}w_\ell}{W}
+ =\Omega(w_k/k),\\
+ \mu_k&=\Theta(w_k),\qquad \mu_{k+1}\le w_{k+1}\le w_k.
+\end{align*}
+Here $w_k-w_{k+1}=\Theta(w_k/k)$, and $\mu_i\le w_i$ follows from $p_{ij}\le w_iw_j/W$.
+
+Set $L=\log(2n^2)$ and $r(x)=\sqrt{2xL}+2L/3$. Each $d_i$ is a sum of independent Bernoulli variables, although different degrees are dependent. Bernstein's inequality and a union bound therefore give $\PP\bigl(|d_i-\mu_i|\le r(\mu_i)\text{ for all }i\bigr)\ge1-1/n$. Condition~\eqref{eq:clregime} is equivalent to
+\[
+ \frac{w_k}{k^2\log n}
+ =\frac{c n^\alpha}{k^{\alpha+2}\log n}\longrightarrow\infty.
+\]
+In particular, $\mu_k/L\to\infty$. The function $x-r(x)$ is increasing for $x\ge L/2$, and $x+r(x)$ is increasing for all $x\ge0$. Hence, on the concentration event and for sufficiently large $n$,
+\begin{align*}
+ \min_{i\le k}d_i-\max_{j>k}d_j
+ &\ge\mu_k-\mu_{k+1}-r(\mu_k)-r(\mu_{k+1})\\
+ &\ge\Omega(w_k/k)-O\!\left(\sqrt{w_k\log n}+\log n\right)\\
+ &>4b\log n.
+\end{align*}
+The last inequality follows because $w_k/k$ dominates both $\sqrt{w_k\log n}$ and $\log n$. Thus the true top-$k$ set is $\{1,\dots,k\}$ and its boundary gap exceeds $2\beta$ for $\beta=b\log(n/\delta)$ with $\delta=1/n$. Applying Lemma~\ref{lem:gap} conditionally on the graph, and adding the graph-concentration failure probability, gives total failure probability at most $2/n$.
+\end{proof}
+
+\section{Proof of Theorem~\ref{th:posterior}}\label{app:posterior}
+\begin{proof}
+Expectations are over $G\sim\pi$, the noise, and any randomness of the attacker. Recall that $\Delta_G(v\mid S_t)$ counts the links disclosed by $S_t\cup\{v\}$ but not by $S_t$, so that $\mu_t(v)=\EE[\Delta_G(v\mid S_t)\mid\cF_t]$, and let $Z_t=\max_{v\notin S_t}|\Delta_G(v\mid S_t)-\mu_t(v)|$ be the largest error of the scores at round $t$.
+
+\emph{One round.} Let $v'$ maximize $\Delta_G(v\mid S_t)$ over $v\notin S_t$. Since $v_{t+1}$ maximizes $\hat\mu_t$, and $\hat\mu_t$ differs from $\mu_t$ by at most $\tau$,
+\begin{align*}
+ \Delta_G(v_{t+1}\mid S_t)&\ge\hat\mu_t(v_{t+1})-\tau-Z_t\\
+ &\ge\hat\mu_t(v')-\tau-Z_t\\
+ &\ge\Delta_G(v'\mid S_t)-2Z_t-2\tau.
+\end{align*}
+As in the proof of Theorem~\ref{th:degree}, submodularity gives $R_t\le k\,\Delta_G(v'\mid S_t)$ for the residual $R_t=\OPT_G-f_G(S_t)$. Writing $a=1-1/k$, we obtain $R_{t+1}=R_t-\Delta_G(v_{t+1}\mid S_t)\le aR_t+2Z_t+2\tau$.
+
+\emph{Score error.} The largest of the errors $|\Delta_G(v\mid S_t)-\mu_t(v)|$ is at most their Euclidean norm, so by Jensen's inequality,
+\[
+ \EE[Z_t\mid\cF_t]\le\sqrt{\sum_{v\notin S_t}\EE\bigl[(\Delta_G(v\mid S_t)-\mu_t(v))^2\bigm|\cF_t\bigr]}=\sqrt{\mathsf V_t}.
+\]
+
+\emph{Unrolling.} Taking expectations in the one-round inequality and using $\EE[\sqrt{\mathsf V_t}]\le\sigma$ gives $\EE[R_{t+1}]\le a\,\EE[R_t]+2(\sigma+\tau)$. Unrolling from $R_0=\OPT_G$ yields
+\begin{align*}
+ \EE[f_G(S_k)]&=\EE[\OPT_G]-\EE[R_k]\\
+ &\ge(1-a^k)\EE[\OPT_G]-2(\sigma+\tau)\sum_{j=0}^{k-1}a^{j},
+\end{align*}
+and~\eqref{eq:variance} follows from $a^k\le1/e$ and $\sum_{j=0}^{k-1}a^j\le k$.
+\end{proof}
+
+\section{Value of noisy degrees}\label{app:signal}
+\begin{proposition}[Strict decision value of a private release]\label{prop:signal}
+Let $V$ contain two hubs $h_1,h_2$ and disjoint sets $L_1,L_2$ of $m\ge2$ leaves. Let $\Theta$ be uniform on $\{1,2\}$, and let $G_\Theta$ be the graph whose only edges join $h_\Theta$ to every leaf in $L_\Theta$ (Figure~\ref{fig:signal}). The attacker compromises $k=1$ vertex.
+\begin{enumerate}
+ \item[(i)] Without any release, every policy discloses at most $m/2$ edges in expectation.
+ \item[(ii)] If the attacker observes the noisy degrees~\eqref{eq:lap} of $G_\Theta$ with any finite scale $b>0$ and compromises the hub with the larger noisy degree, it discloses in expectation
+ \[
+  m\Bigl(1-\frac12\Bigl(1+\frac{m}{2b}\Bigr)e^{-m/b}\Bigr)>\frac m2
+ \]
+ edges.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(i) Without a release, the attacker's choice cannot depend on $\Theta$. Compromising $h_i$ discloses $m$ edges if $\Theta=i$ and none otherwise, hence $m/2$ in expectation. Compromising a leaf in $L_i$ discloses one edge if $\Theta=i$, hence $1/2\le m/2$, and every other vertex discloses nothing. Randomizing over vertices cannot exceed the best of these.
+
+(ii) By symmetry, assume $\Theta=1$. Then $Y_{h_1}=m+\eta_{h_1}$ and $Y_{h_2}=\eta_{h_2}$, so the attacker picks the active hub $h_1$ exactly when $\eta_{h_2}-\eta_{h_1}<m$. The difference of two independent $\Lap(b)$ variables has density $\frac1{4b}(1+|x|/b)e^{-|x|/b}$, and integrating its tail gives
+\[
+ \PP(\eta_{h_2}-\eta_{h_1}\ge m)=\frac12\Bigl(1+\frac{m}{2b}\Bigr)e^{-m/b}.
+\]
+The attack therefore discloses $m$ edges with the complementary probability and none otherwise. This probability exceeds $1/2$ because the difference is symmetric about $0$ and has positive density on $(0,m)$.
+\end{proof}
+\end{document}

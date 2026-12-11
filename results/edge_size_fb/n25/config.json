@@ -1,0 +1,40 @@
+{
+  "data": "data\\snap",
+  "out": "results\\edge_size_fb\\n25",
+  "datasets": [
+    "facebook_combined"
+  ],
+  "targets": 10,
+  "releases": 5,
+  "training": 30,
+  "size": 25,
+  "public": 6,
+  "budget": 8,
+  "epsilon": [
+    0.5
+  ],
+  "burn": 80,
+  "samples": 120,
+  "workers": 1,
+  "resume": false,
+  "seed": 20261023,
+  "policies": [
+    "true",
+    "dp",
+    "prior",
+    "random",
+    "bayes_mf",
+    "bayes_density"
+  ],
+  "software": {
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "numba": "0.68.0",
+    "llvmlite": "0.50.0"
+  },
+  "python": "3.12.8",
+  "chains": 2,
+  "training_target_split": "uniform random halves; test graphs vertex-disjoint",
+  "sampling": "uniform eligible BFS seed with randomized neighbor order; induced subgraph",
+  "diagnostic": "maximum rank-normalized/folded split R-hat over remaining vertex scores"
+}

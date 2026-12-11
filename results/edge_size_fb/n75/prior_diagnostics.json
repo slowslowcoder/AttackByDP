@@ -1,0 +1,9 @@
+{
+  "facebook_combined": {
+    "auc": 0.7910540899615645,
+    "zero_mutual": 0.17131825445652787,
+    "degree_mean": 11.680701754385964,
+    "degree_sd": 10.17908827469494,
+    "degree_max": 56
+  }
+}
