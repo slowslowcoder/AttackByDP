@@ -1,0 +1,43 @@
+{
+  "sizes": [
+    1000,
+    3000,
+    10000,
+    30000,
+    100000,
+    300000,
+    1000000
+  ],
+  "gammas": [
+    2.3,
+    2.7
+  ],
+  "fixed_k": 5,
+  "fixed_n": 100000,
+  "budgets": [
+    1,
+    2,
+    3,
+    5,
+    8,
+    10,
+    15,
+    20,
+    30,
+    40,
+    50
+  ],
+  "trials": 100,
+  "c": 1.0,
+  "b": 10.0,
+  "seed": 20261112,
+  "python": "3.12.8",
+  "numpy": "2.5.4",
+  "numba": "0.68.0",
+  "source_sha256": "8a44a76be2478c2bcf585097b84848c720c55f863ee1cb4a98c7b4b5c4a3a9ef",
+  "sampler_sha256": "84e461956c1f3fd312cdbbb78612dc5ee4ced3425044ed4c62a3817ecc26d97f",
+  "releases_per_graph": 1,
+  "tie_breaking": "independent random permutation",
+  "vertex_ids": "zero-based; weight top-k is range(k)",
+  "model": "independent p_ij=min(w_i*w_j/W,1), i<j; w_i=c*(n/(i+1))^(1/(gamma-1))"
+}
